@@ -134,6 +134,7 @@ export default class VscodeChrome extends View {
     return v_flex().size_full().bg(t.background).border_r(1).border_color(t.border)
       .children(VIEWS.map(v => item(v.id, v.icon, v.label, open === v.id, () => v.id === "search" && open !== "search" ? searchFiles() : pickView(v.id), v.id === "explorer" ? blocked : 0)))
       .child(div().flex_1())
+      .child(item("import", "mods/workspace-chrome/folder-plus.svg", "Importar workspaces de VS Code (Ctrl+Mayús+I)", false, () => run("mod.open", { name: "vscode-import" })))
       .child(item("settings", "mods/workspace-chrome/settings.svg", "Ajustes", false, () => run("app.settings")));
   }
 
