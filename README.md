@@ -1,0 +1,79 @@
+# Herdr al estilo de VS Code
+
+Convierte [Herdr](https://herdr.dev) en algo muy parecido a VS Code: archivos a la izquierda, editor en el centro y los chats de tus agentes a la derecha.
+
+![Captura](preview.png)
+
+## Instalar
+
+Necesitas Linux, Herdr (abierto al menos una vez), Git y Node.js 18 o posterior.
+
+```sh
+git clone <dirección de este repo> herdr-vscode
+cd herdr-vscode
+./install.sh
+```
+
+Antes de cambiar nada guarda una copia en `~/.config/herdr-app/backups/`. No toca tus terminales, espacios ni sesiones.
+
+| Orden | Qué hace |
+| --- | --- |
+| `./install.sh` | Instala o actualiza, y activa la disposición |
+| `./install.sh --no-theme` | Igual, sin cambiar tu tema de color |
+| `./install.sh --account trabajo` | Añade otra cuenta de Claude Code, con el comando `claude-trabajo` |
+| `./install.sh --export` | Copia a este repo los cambios hechos en tu ordenador |
+| `./install.sh --uninstall` | Lo quita todo y vuelve a la disposición de Herdr |
+
+## Qué incluye
+
+- **Editor** con pestañas, dos editores en paralelo, buscar y reemplazar, colores por lenguaje y recuperación de lo que no se guardó.
+- **Archivos** con iconos Seti y menú de clic derecho.
+- **Control de código**: cambios, worktrees, ramas y línea de tiempo.
+- **Sesiones de Claude**: busca, continúa, renombra y borra chats antiguos, con una cuenta distinta en cada espacio.
+- **ESLint y Prettier**, con la versión y la configuración de cada proyecto.
+- **Tema Kimbie Dark** para toda la ventana.
+
+| Atajo | Acción |
+| --- | --- |
+| `Ctrl+P` | Abrir un archivo por su nombre |
+| `Ctrl+Mayús+F` | Buscar y reemplazar en todos los archivos |
+| `Ctrl+F` / `Ctrl+H` / `Ctrl+G` | Buscar, reemplazar o ir a una línea en el archivo |
+| `F12` | Ir a la definición (JavaScript y TypeScript) |
+| `Ctrl+\` | Dividir el editor |
+| `Ctrl+Mayús+M` | Problemas de ESLint |
+| `Ctrl+Mayús+H` | Sesiones anteriores de Claude |
+
+## Proteger carpetas al reemplazar
+
+Para que «Reemplazar todo» no toque una carpeta, crea `~/.config/herdr-app/vscode.local.json`. Es un ajuste de cada ordenador y no se guarda en el repo.
+
+```json
+{ "protect": ["nombre-de-la-carpeta"] }
+```
+
+## Usarlo en varios ordenadores
+
+En el ordenador donde hiciste cambios:
+
+```sh
+./install.sh --export
+git diff
+git add -A
+git commit -m "Describe el cambio"
+git push
+```
+
+En los demás: `git pull && ./install.sh`.
+
+`--export` copia los módulos, la disposición, el tema y los atajos de esta configuración. No copia sesiones, cuentas ni otros ajustes tuyos. Aun así, revisa `git diff` antes de subirlo.
+
+## Ten en cuenta
+
+- Probado con Herdr 0.1.21 en Linux. Una versión posterior podría necesitar ajustes. En macOS y Windows no está probado.
+- Los módulos ejecutan programas en tu ordenador: `git`, `node`, `gio`, y el ESLint y el Prettier de cada proyecto. Lee el código antes de instalarlo, como con cualquier extensión.
+- El panel de sesiones lee `~/.claude` y `~/.claude-*` en tu ordenador, y no envía nada fuera.
+- Herdr no trae los colores de TypeScript; se usan los del lenguaje más parecido. Los archivos de más de 800 líneas se abren sin color.
+
+## Licencia
+
+Apache 2.0. Los créditos están en [NOTICE](NOTICE).

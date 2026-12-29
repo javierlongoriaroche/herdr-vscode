@@ -1,0 +1,18 @@
+{
+ "place": "none",
+ "title": "VS Code chrome",
+ "palette": [
+  {
+   "title": "Mostrar u ocultar los problemas",
+   "command": "vscode-chrome.problems",
+   "group": "Editor",
+   "words": "eslint errores problems"
+  },
+  {
+   "title": "Sesiones anteriores de Claude",
+   "command": "vscode-chrome.sessions",
+   "group": "Agentes",
+   "words": "historial chats resume sessions"
+  }
+ ]
+}

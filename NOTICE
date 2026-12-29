@@ -1,0 +1,10 @@
+Herdr al estilo de VS Code
+Licencia Apache 2.0 (ver LICENSE).
+
+Incluye trabajo de otros proyectos:
+
+- Herdr (Apache 2.0). La disposición y los módulos vscode-files y vscode-changes parten de los que trae Herdr, modificados.
+- Seti UI, de Jesse Weed (MIT). Iconos de archivo, convertidos a SVG. Licencia en mods/vscode-files/seti/LICENSE.txt.
+- Kimbie Dark, el tema incluido en Visual Studio Code. Los colores están adaptados a Herdr.
+
+No tiene relación con Microsoft, Anthropic ni los autores de Herdr.

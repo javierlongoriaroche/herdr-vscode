@@ -1,0 +1,67 @@
+{
+ "place": "none",
+ "title": "Editor",
+ "focusable": true,
+ "palette": [
+  {
+   "title": "Guardar archivo",
+   "command": "vscode-editor.save",
+   "group": "Editor",
+   "words": "write save"
+  },
+  {
+   "title": "Ajuste de línea",
+   "command": "vscode-editor.wrap",
+   "group": "Editor",
+   "words": "word wrap"
+  },
+  {
+   "title": "Buscar en el archivo",
+   "command": "vscode-editor.find",
+   "group": "Editor",
+   "words": "find"
+  },
+  {
+   "title": "Reemplazar en el archivo",
+   "command": "vscode-editor.replace",
+   "group": "Editor",
+   "words": "replace"
+  },
+  {
+   "title": "Ir a línea",
+   "command": "vscode-editor.line",
+   "group": "Editor",
+   "words": "go to line"
+  },
+  {
+   "title": "Reabrir la pestaña cerrada",
+   "command": "vscode-editor.reopen",
+   "group": "Editor",
+   "words": "reopen closed"
+  },
+  {
+   "title": "Dividir el editor",
+   "command": "vscode-editor.split",
+   "group": "Editor",
+   "words": "split"
+  },
+  {
+   "title": "Poner o quitar los colores del archivo",
+   "command": "vscode-editor.color",
+   "group": "Editor",
+   "words": "syntax highlight lento"
+  },
+  {
+   "title": "Ir a la definición",
+   "command": "vscode-editor.definition",
+   "group": "Editor",
+   "words": "go to definition f12"
+  },
+  {
+   "title": "Activar o desactivar Prettier al guardar",
+   "command": "vscode-editor.prettier",
+   "group": "Editor",
+   "words": "format on save formato"
+  }
+ ]
+}

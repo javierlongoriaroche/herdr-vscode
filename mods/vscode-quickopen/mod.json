@@ -1,0 +1,1 @@
+{"place":"none","title":"Ir a un archivo","overlay":{"kind":"popup","at":"top","offset":38,"width":640,"height":440},"palette":[{"title":"Ir a un archivo","command":"mod.open","args":{"name":"vscode-quickopen"},"group":"Editor","words":"go to file open quick archivo"}]}
