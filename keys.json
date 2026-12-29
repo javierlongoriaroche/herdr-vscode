@@ -4,6 +4,7 @@
     "ctrl-shift-f": "vscode-chrome.search",
     "f3": "terminal.search",
     "ctrl-shift-m": "vscode-chrome.problems",
-    "ctrl-shift-h": "vscode-chrome.sessions"
+    "ctrl-shift-h": "vscode-chrome.sessions",
+    "ctrl-shift-i": "mod.open:vscode-import"
   }
 }

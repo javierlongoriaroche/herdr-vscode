@@ -1,0 +1,1 @@
+{"place":"none","title":"Importar de VS Code","overlay":{"kind":"popup","at":"top","offset":38,"width":680,"height":460},"palette":[{"title":"Importar workspaces de VS Code","command":"mod.open","args":{"name":"vscode-import"},"group":"Espacios","words":"import workspace vscode code space open recent importar abrir reciente carpeta"}]}
