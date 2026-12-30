@@ -3,6 +3,8 @@ import { h_flex, v_flex, ScrollHandle } from "gpui-base";
 import { spaces, panes, agents, focused, theme, run, props, window, layout, openOverlay, shared, setShared, nextCommand, checking } from "herdr";
 import { Worktrees } from "./worktrees.js";
 import { Repo } from "./repo.js";
+import { Changes } from "./changes.js";
+import { find, panelView, togglePanel, openPanel, closePanel, endShell, Shells } from "./panel.js";
 import { activeDoc, openFile, inCommit } from "./open.js";
 
 const VIEWS = [
@@ -10,16 +12,6 @@ const VIEWS = [
   { id: "search", label: "Buscar", icon: "mods/workspace-chrome/search.svg" },
   { id: "scm", label: "Control de código y worktrees", icon: "mods/workspace-chrome/git-branch.svg" },
 ];
-
-/** Finds a layout node by id. */
-function find(node, id) {
-  if (node?.id === id) return node;
-  for (const child of node?.children ?? []) {
-    const found = find(child, id);
-    if (found) return found;
-  }
-  return null;
-}
 
 /** Shows a sidebar view, or hides the sidebar when that view is already showing. */
 function pickView(id) {
@@ -33,12 +25,6 @@ function pickView(id) {
   if (sidebar?.hidden) run("layout.show", { id: "sidebar" });
 }
 
-/** Shows the Search view and moves the keyboard to it, with the editor's selected text. */
-/** Opens or closes the panel with what ESLint says, under the editor. */
-function toggleProblems() {
-  run(find(layout(), "problems")?.hidden ? "layout.show" : "layout.hide", { id: "problems" });
-}
-
 /** Shows the past Claude sessions in the agents' panel, or goes back to the chat. */
 function toggleSessions() {
   const root = layout();
@@ -46,12 +32,22 @@ function toggleSessions() {
   run("layout.select", { stack: "agent-views", child: find(root, "agent-views")?.active === "sessions" && !find(root, "agent-panel")?.hidden ? "main" : "sessions" });
 }
 
+/** Shows the Search view and moves the keyboard to it, with the editor's selected text. */
 function searchFiles() {
   const root = layout(), code = activeDoc()?.code;
   if (find(root, "side-views")?.active !== "search") run("layout.select", { stack: "side-views", child: "search" });
   if (find(root, "sidebar")?.hidden) run("layout.show", { id: "sidebar" });
   const { start, end } = code?.selected_range() ?? { start: 0, end: 0 }, text = end > start && end - start < 200 ? code.value().slice(start, end) : "";
   setShared("vscode.search", { at: Date.now(), text: text.includes("\n") ? "" : text });
+}
+
+/** Goes to the first agent that waits for an answer. */
+function answer() {
+  const waiting = agents().find(a => a.status === "blocked"), root = layout();
+  if (!waiting) return;
+  if (find(root, "agent-panel")?.hidden) run("layout.show", { id: "agent-panel" });
+  if (find(root, "agent-views")?.active !== "main") run("layout.select", { stack: "agent-views", child: "main" });
+  run("agent.focus", { terminal: waiting.address });
 }
 
 /** Drops the status glyph an agent puts before its title. */
@@ -70,9 +66,10 @@ export default class VscodeChrome extends View {
   init(_props, cx) {
     this.scroll = ScrollHandle.new();
     this.pressed = null;
-    if (props()?.part === "activity" && !checking()) cx.spawn(async () => { for (;;) { const command = await nextCommand(); if (command === "search") searchFiles(); else if (command === "problems") toggleProblems(); else if (command === "sessions") toggleSessions(); } });
+    if (props()?.part === "activity" && !checking()) cx.spawn(async () => { for (;;) { const command = await nextCommand(); if (command === "search") searchFiles(); else if (command === "problems") togglePanel("panel-problems"); else if (command === "terminal") togglePanel("panel-shell"); else if (command === "sessions") toggleSessions(); } });
     // The cursor moves without an event: look a few times a second, and redraw only when it did.
     this.repo = new Repo();
+    if (props()?.part === "activity" && !checking()) { this.shells = new Shells(); this.changes = new Changes(); cx.timer.every(150, cx => { this.shells.tick(cx); this.changes.tick(cx); }); }
     if (props()?.part === "status" && !checking()) cx.timer.every(250, cx => {
       const doc = this.editor(), space = spaces().find(s => s.active), pane = panes().find(p => p.pane === focused()?.pane);
       if (window()?.active !== false) this.repo.follow(doc?.what ? doc.what.file.slice(0, doc.what.file.lastIndexOf("/")) : doc?.file ? doc.file.slice(0, doc.file.lastIndexOf("/")) : pane?.cwd ?? space?.folder, space?.machine ?? null, cx);
@@ -123,16 +120,16 @@ export default class VscodeChrome extends View {
   activity(t) {
     const root = layout();
     const open = find(root, "sidebar")?.hidden ? null : find(root, "side-views")?.active;
-    const blocked = agents().filter(a => a.status === "blocked").length;
-    const item = (id, icon, label, on, action, badge = 0) => div().id(`activity-${id}`).relative().w_full().h(48).flex_none().flex().items_center().justify_center()
+    const blocked = agents().filter(a => a.status === "blocked").length, changed = shared("vscode.changes") ?? 0;
+    const item = (id, icon, label, on, action, badge = 0, urgent = true) => div().id(`activity-${id}`).relative().w_full().h(48).flex_none().flex().items_center().justify_center()
       .text_color(on ? t.foreground : t.dim).hover(s => s.text_color(t.foreground)).cursor_pointer()
       .tooltip(label).accessibility_label(label).on_click(action)
       .when(on, el => el.child(div().absolute().left(0).top(0).w(2).h_full().bg(t.foreground)))
       .child(svg(icon).size(22))
       .when(badge > 0, el => el.child(div().absolute().right(6).bottom(8).min_w(16).h(16).px(4).rounded(8).flex().items_center().justify_center()
-        .bg(t.blocked).text_color("#ffffff").text_size(10).child(String(badge))));
+        .bg(urgent ? t.blocked : t.accent).text_color(urgent ? "#ffffff" : t.accent_foreground).text_size(10).child(badge > 99 ? "99+" : String(badge))));
     return v_flex().size_full().bg(t.background).border_r(1).border_color(t.border)
-      .children(VIEWS.map(v => item(v.id, v.icon, v.label, open === v.id, () => v.id === "search" && open !== "search" ? searchFiles() : pickView(v.id), v.id === "explorer" ? blocked : 0)))
+      .children(VIEWS.map(v => item(v.id, v.icon, v.id === "scm" && changed ? `${v.label} (${changed} ${changed === 1 ? "archivo cambiado" : "archivos cambiados"})` : v.label, open === v.id, () => v.id === "search" && open !== "search" ? searchFiles() : pickView(v.id), v.id === "explorer" ? blocked : v.id === "scm" ? changed : 0, v.id !== "scm")))
       .child(div().flex_1())
       .child(item("import", "mods/workspace-chrome/folder-plus.svg", "Importar workspaces de VS Code (Ctrl+Mayús+I)", false, () => run("mod.open", { name: "vscode-import" })))
       .child(item("settings", "mods/workspace-chrome/settings.svg", "Ajustes", false, () => run("app.settings")));
@@ -190,6 +187,22 @@ export default class VscodeChrome extends View {
         .on_mouse_down("left", stop).on_click(toggleSessions).child(svg("mods/workspace-chrome/clock.svg").size(15)));
   }
 
+  /** The tabs over the panel under the editor. */
+  panel(t) {
+    const view = panelView(), found = shared("vscode.problems"), count = (found?.errors ?? 0) + (found?.warnings ?? 0);
+    const tab = (id, label, tip, badge) => h_flex().id(id).relative().h_full().px(10).gap(6).flex_none().items_center().cursor_pointer().text_color(view === id ? t.foreground : t.muted).hover(s => s.text_color(t.foreground))
+      .tooltip(tip).on_click(() => openPanel(id)).child(label)
+      .when(badge > 0, el => el.child(div().px(5).rounded(7).bg(t.selected).text_size(10.5).child(String(badge))))
+      .when(view === id, el => el.child(div().absolute().left(10).right(10).bottom(0).h(1).bg(t.accent)));
+    const button = (id, icon, tip, action) => div().id(id).size(22).flex_none().flex().items_center().justify_center().rounded(4).cursor_pointer().text_color(t.muted)
+      .hover(s => s.bg(t.hover).text_color(t.foreground)).tooltip(tip).accessibility_label(tip).on_click(action).child(svg(icon).size(13));
+    return h_flex().size_full().min_w(0).pl(6).pr(8).gap(2).items_center().bg(t.background).text_size(12.5)
+      .child(tab("panel-problems", "Problemas", "Problemas de ESLint (Ctrl+Mayús+M)", view === "panel-problems" ? count : 0)).child(tab("panel-shell", "Terminal", "Terminal de este space (Ctrl+ñ)", 0))
+      .child(div().flex_1().min_w(0).px(8).truncate().text_color(t.dim).text_size(12).child(view === "panel-problems" ? found?.text ?? "" : ""))
+      .when(view === "panel-shell", el => el.child(button("panel-end", "mods/vscode-sessions/trash.svg", "Terminar esta terminal", endShell)))
+      .child(button("panel-close", "mods/pane/close.svg", "Cerrar el panel", closePanel));
+  }
+
   status(t) {
     const space = spaces().find(s => s.active);
     const here = focused();
@@ -206,14 +219,16 @@ export default class VscodeChrome extends View {
       .when(Boolean(repo), el => el.child(item("status-branch", () => openOverlay({ mod: "vscode-branch", kind: "popup", at: "pointer", width: 460, height: 400, props: { root: repo.root, on: repo.on } })).tooltip(`Cambiar la rama de ${repo.root}`)
         .child(icon("branch")).child(div().text_color(t.muted).child(repo.root.split("/").pop())).child(div().max_w(260).truncate().child(repo.branch))))
       .child(item("status-agents", () => pickView("explorer")).child(icon("layers"))
-        .child(`${list.length} ${list.length === 1 ? "agente" : "agentes"}${working ? `, ${working} trabajando` : ""}`)
-        .when(blocked > 0, el => el.child(div().text_color(t.accent).child(`${blocked} esperando tu respuesta`))))
+        .child(`${list.length} ${list.length === 1 ? "agente" : "agentes"}${working ? `, ${working} trabajando` : ""}`))
+      .when(blocked > 0, el => el.child(h_flex().id("status-blocked").h_full().px(8).gap(6).flex_none().items_center().cursor_pointer().bg(t.blocked).text_color("#ffffff").hover(s => s.opacity(0.85)).tooltip("Ir al agente que espera tu respuesta").on_click(answer)
+        .child(div().size(7).rounded(4).bg("#ffffff")).child(blocked === 1 ? "1 agente te necesita" : `${blocked} agentes te necesitan`)))
+      .child(item("status-shell", () => togglePanel("panel-shell")).tooltip("Terminal bajo el editor (Ctrl+ñ)").child(icon("terminal")).child("Terminal"))
       .child(div().flex_1())
       .when(Boolean(line), el => el.child(item("status-blame", () => { if (line.hash && this.repo.info) openFile(inCommit(line.hash, `${this.repo.info.root}/${line.path}`)); }).flex_initial().min_w(0).text_color(t.muted)
         .tooltip(line.hash ? `${line.hash}\n${line.subject}\nClic para ver qué cambió` : "Esta línea no está en ningún commit").child(div().min_w(0).truncate().child(line.text))))
       .when(Boolean(editor?.code && editor.plain), el => el.child(item("status-plain", () => { const view = globalThis[Symbol.for("vscode.editorView")]; view?.queue(cx => view.command("color", cx)); }).tooltip("Los archivos muy largos se abren sin colores para que escribir vaya fluido. Clic para ponerlos.").child("Sin colores")))
       .when(Boolean(editor?.code), el => el
-        .child(item("status-problems", toggleProblems).tooltip("Problemas de ESLint en este archivo (Ctrl+Mayús+M)").child(found?.errors == null || find(layout(), "problems")?.hidden ? "Problemas"
+        .child(item("status-problems", () => togglePanel("panel-problems")).tooltip("Problemas de ESLint en este archivo (Ctrl+Mayús+M)").child(found?.errors == null || panelView() !== "panel-problems" ? "Problemas"
           : found.errors || found.warnings ? [found.errors && `${found.errors} ${found.errors === 1 ? "error" : "errores"}`, found.warnings && `${found.warnings} ${found.warnings === 1 ? "aviso" : "avisos"}`].filter(Boolean).join(", ") : "Sin problemas"))
         .child(item("status-prettier", () => setShared("vscode.prettier", !prettier)).tooltip(prettier ? "Al guardar se da formato con el Prettier del proyecto. Clic para desactivarlo." : "Clic para dar formato con el Prettier del proyecto al guardar.")
           .text_color(prettier ? t.foreground : t.muted).child(prettier ? "Prettier: sí" : "Prettier: no")))
@@ -230,6 +245,8 @@ export default class VscodeChrome extends View {
     if (part === "title") return this.title(t);
     if (part === "activity") return this.activity(t);
     if (part === "tabs") return this.tabs(t);
+    if (part === "panel") return this.panel(t);
+    if (part === "shell") return div().size_full().px(14).py(8).bg(t.background).text_size(12.5).text_color(t.dim).child(shared("vscode.shell") ?? "");
     return this.status(t);
   }
 }

@@ -27,8 +27,10 @@ Antes de cambiar nada guarda una copia en `~/.config/herdr-app/backups/`. No toc
 ## Qué incluye
 
 - **Editor** con pestañas, dos editores en paralelo, buscar y reemplazar, colores por lenguaje y recuperación de lo que no se guardó.
+- **Panel inferior** con los problemas de ESLint y una terminal propia de cada space, aparte de los chats de los agentes.
+- **Aviso rojo** en la barra inferior cuando un agente te necesita: al pulsarlo, vas a él.
 - **Archivos** con iconos Seti y menú de clic derecho.
-- **Control de código**: cambios, worktrees, ramas y línea de tiempo.
+- **Control de código**: cambios (con su número en el icono), worktrees, ramas y línea de tiempo.
 - **Sesiones de Claude**: busca, continúa, renombra y borra chats antiguos, con una cuenta distinta en cada espacio.
 - **Importar de VS Code**: convierte tus workspaces y carpetas recientes en spaces, con una pestaña por carpeta.
 - **ESLint y Prettier**, con la versión y la configuración de cada proyecto.
@@ -41,6 +43,7 @@ Antes de cambiar nada guarda una copia en `~/.config/herdr-app/backups/`. No toc
 | `Ctrl+F` / `Ctrl+H` / `Ctrl+G` | Buscar, reemplazar o ir a una línea en el archivo |
 | `F12` | Ir a la definición (JavaScript y TypeScript) |
 | `Ctrl+\` | Dividir el editor |
+| `Ctrl+ñ` / `` Ctrl+` `` | Terminal bajo el editor |
 | `Ctrl+Mayús+M` | Problemas de ESLint |
 | `Ctrl+Mayús+H` | Sesiones anteriores de Claude |
 | `Ctrl+Mayús+I` | Importar workspaces de VS Code |
@@ -74,6 +77,7 @@ En los demás: `git pull && ./install.sh`.
 - Probado con Herdr 0.1.21 en Linux. Una versión posterior podría necesitar ajustes. En macOS y Windows no está probado.
 - Los módulos ejecutan programas en tu ordenador: `git`, `node`, `gio`, y el ESLint y el Prettier de cada proyecto. Lee el código antes de instalarlo, como con cualquier extensión.
 - Al importar se leen los archivos `.code-workspace` de tu carpeta personal y la lista de recientes de VS Code, sin cambiarlos. Los ajustes y extensiones del workspace no se importan, ni las carpetas de otros ordenadores.
+- La terminal de abajo sigue abierta aunque ocultes el panel o cierres Herdr. Termina con `exit`, con la papelera del panel o al cerrar su space. No funciona en los spaces de otros ordenadores.
 - El panel de sesiones lee `~/.claude` y `~/.claude-*` en tu ordenador, y no envía nada fuera.
 - Herdr no trae los colores de TypeScript; se usan los del lenguaje más parecido. Los archivos de más de 800 líneas se abren sin color.
 

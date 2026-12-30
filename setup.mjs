@@ -94,6 +94,7 @@ function uninstall() {
   const keys = readJson(join(APP, "keys.json"), {}), settings = readJson(join(APP, "settings.json"), {});
   backup();
   if (running()) herdr("do", "layout.switch", JSON.stringify({ name: "main" }));
+  endShells();
   for (const name of mods(REPO)) rmSync(join(APP, "mods", name), { recursive: true, force: true });
   for (const file of [LAYOUT, THEME]) rmSync(join(APP, file), { force: true });
   delete keys[SECTION];
@@ -122,11 +123,34 @@ function account(name) {
   say(`Cuenta lista. Ejecuta «${command}» una vez en una terminal para iniciar sesión.`);
 }
 
+/** Ends the terminals of the panel under the editor: without this setup nothing shows them. */
+function endShells() {
+  const hc = (...args) => spawnSync(existsSync(join(BIN, "hc")) ? join(BIN, "hc") : "hc", args, { encoding: "utf8", timeout: 10000 });
+  const read = (...args) => { try { return JSON.parse(hc(...args).stdout); } catch { return null; } };
+  for (const { address } of read("ls", "--json")?.terminals ?? []) if (read("get", address, "--json")?.labels?.["vscode.panel"]) hc("kill", address);
+}
+
+/** The layout without what each person's clicks leave in it: sizes, hidden parts, shown views and the panel's terminal. */
+function cleanLayout(now, before) {
+  const known = new Map(), learn = node => { known.set(node.id, node); node.children?.forEach(learn); };
+  learn(before);
+  const clean = node => {
+    const old = known.get(node.id);
+    if (old) for (const field of ["size", "hidden", "active"]) if (field in old) node[field] = old[field]; else delete node[field];
+    if (node.content?.terminal) node.content = old?.content ?? { mod: "vscode-chrome", props: { part: "shell" } };
+    if (node.children) node.children = node.children.map(clean);
+    return Object.fromEntries([...new Set([...Object.keys(old ?? {}), ...Object.keys(node)])].filter(key => key in node).map(key => [key, node[key]]));
+  };
+  // Herdr writes 0.15 back as 0.15000000596046448.
+  return JSON.parse(JSON.stringify(clean(now)), (_key, value) => typeof value === "number" ? Number(value.toFixed(6)) : value);
+}
+
 function exportHere() {
   if (!mods(APP).length) fail(`no hay nada que exportar en ${APP}.`);
   for (const name of mods(REPO)) if (!mods(APP).includes(name)) rmSync(join(REPO, "mods", name), { recursive: true });
   for (const name of mods(APP)) copyMod(join(APP, "mods", name), join(REPO, "mods", name));
-  for (const file of [LAYOUT, THEME]) { mkdirSync(dirname(join(REPO, file)), { recursive: true }); cpSync(join(APP, file), join(REPO, file)); }
+  cpSync(join(APP, THEME), join(REPO, THEME));
+  writeJson(join(REPO, LAYOUT), cleanLayout(readJson(join(APP, LAYOUT)), readJson(join(REPO, LAYOUT))));
   writeJson(join(REPO, "keys.json"), { [SECTION]: readJson(join(APP, "keys.json"), {})[SECTION] ?? {} });
   say("Repo actualizado. Revisa los cambios con «git diff» antes de subirlos.");
 }
