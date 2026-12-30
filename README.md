@@ -31,6 +31,7 @@ Antes de cambiar nada guarda una copia en `~/.config/herdr-app/backups/`. No toc
 - **Menú de Git** («···» en cada worktree y en «Cambios»): pull, push, commit, ramas, remotos, stash, etiquetas, árboles de trabajo y la salida de Git. Cada archivo se puede almacenar provisionalmente o descartar por separado.
 - **Commits pendientes** en cada worktree: `↓` por incorporar y `↑` por subir. Al abrir el control de código se consulta el remoto (`git fetch`), y cada 3 minutos mientras siga abierto.
 - **Panel inferior** con los problemas de ESLint y una terminal propia de cada space, aparte de los chats de los agentes.
+- **Cerrar agentes** desde su lista, con la × de cada fila. Si está trabajando o esperándote, pregunta antes. La conversación se guarda en «Sesiones anteriores».
 - **Aviso rojo** en la barra inferior cuando un agente te necesita: al pulsarlo, vas a él.
 - **Archivos** con iconos Seti y menú de clic derecho.
 - **Control de código**: cambios (con su número en el icono), worktrees, ramas y línea de tiempo.
