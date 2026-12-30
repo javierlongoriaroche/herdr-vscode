@@ -1,6 +1,6 @@
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex, v_flex, ScrollHandle } from "gpui-base";
-import { spaces, panes, agents, focused, theme, run, props, window, layout, openOverlay, shared, setShared, nextCommand, checking } from "herdr";
+import { spaces, panes, agents, focused, theme, run, props, window, layout, openOverlay, settings, shared, setShared, nextCommand, checking } from "herdr";
 import { Worktrees } from "./worktrees.js";
 import { Repo } from "./repo.js";
 import { Changes } from "./changes.js";
@@ -33,12 +33,12 @@ function toggleSessions() {
 }
 
 /** Shows the Search view and moves the keyboard to it, with the editor's selected text. */
-function searchFiles() {
+function searchFiles(replace = false) {
   const root = layout(), code = activeDoc()?.code;
   if (find(root, "side-views")?.active !== "search") run("layout.select", { stack: "side-views", child: "search" });
   if (find(root, "sidebar")?.hidden) run("layout.show", { id: "sidebar" });
   const { start, end } = code?.selected_range() ?? { start: 0, end: 0 }, text = end > start && end - start < 200 ? code.value().slice(start, end) : "";
-  setShared("vscode.search", { at: Date.now(), text: text.includes("\n") ? "" : text });
+  setShared("vscode.search", { at: Date.now(), text: text.includes("\n") ? "" : text, ...(replace ? { replace } : {}) });
 }
 
 /** Goes to the first agent that waits for an answer. */
@@ -62,11 +62,22 @@ function tabName(tab, lead) {
 
 const stop = (_e, cx) => cx.stop_propagation();
 
+/** The names of the menus, as in the vscode-menubar mod, which draws them once one is open. */
+const MENUS = ["Archivo", "Editar", "Selección", "Ver", "Ir", "Ejecutar", "Terminal", "Ayuda"];
+/** Herdr keeps popups 8px away from the window's edges: the names start there too, so both bars match. */
+const MENUS_AT = 40, MENUS_TOP = 8;
+
+/** Where the open menu goes: over the names, with room for the last one's items. */
+function menuPlace() {
+  const zoom = Number(settings().zoom) || 1, { width = 1200, height = 800 } = globalThis.window?.viewport_size?.() ?? {};
+  return { kind: "popup", frame: "none", at: { x: MENUS_AT * zoom, y: MENUS_TOP * zoom }, width: Math.floor(Math.min(860, width / zoom - MENUS_AT - 8)), height: Math.floor(Math.min(700, height / zoom - 20)) };
+}
+
 export default class VscodeChrome extends View {
   init(_props, cx) {
     this.scroll = ScrollHandle.new();
     this.pressed = null;
-    if (props()?.part === "activity" && !checking()) cx.spawn(async () => { for (;;) { const command = await nextCommand(); if (command === "search") searchFiles(); else if (command === "problems") togglePanel("panel-problems"); else if (command === "terminal") togglePanel("panel-shell"); else if (command === "sessions") toggleSessions(); } });
+    if (props()?.part === "activity" && !checking()) cx.spawn(async () => { for (;;) { const command = await nextCommand(); if (command === "search") searchFiles(); else if (command === "problems") togglePanel("panel-problems"); else if (command === "terminal") togglePanel("panel-shell"); else if (command === "answer") answer(); else if (command === "endshell") endShell(); else if (command === "replace") searchFiles(true); else if (command === "sessions") toggleSessions(); } });
     // The cursor moves without an event: look a few times a second, and redraw only when it did.
     this.repo = new Repo();
     if (props()?.part === "activity" && !checking()) { this.shells = new Shells(); this.changes = new Changes(); cx.timer.every(150, cx => { this.shells.tick(cx); this.changes.tick(cx); }); }
@@ -99,9 +110,12 @@ export default class VscodeChrome extends View {
     const button = (id, icon, label, action) => div().id(id).w(40).h_full().flex_none().flex().items_center().justify_center()
       .text_color(t.muted).hover(s => s.bg(t.hover).text_color(t.foreground)).tooltip(label).accessibility_label(label)
       .on_mouse_down("left", stop).on_click(() => run(action)).child(svg(`mods/tabs/win-${icon}.svg`).size(14));
-    const side = () => h_flex().flex_1().min_w(0).h_full().items_center();
+    const side = () => h_flex().flex_1().h_full().items_center();
+    globalThis[Symbol.for("vscode.menubar")] = (open, editor, key) => { const place = menuPlace(); openOverlay({ mod: "vscode-menubar", ...place, props: { open, editor, key, width: place.width, height: place.height } }); };
+    const menu = (label, i) => div().id(`title-menu-${i}`).h(19).px(8).flex_none().flex().items_center().rounded(5).cursor_pointer().hover(s => s.bg(t.hover).text_color(t.foreground))
+      .on_mouse_down("left", (_e, cx) => { cx.stop_propagation(); globalThis[Symbol.for("vscode.menubar")](i, Boolean(activeDoc()?.used)); }).child(label);
     return h_flex().size_full().items_center().bg(t.raised).text_size(12.5).text_color(t.muted)
-      .child(side().pl(16).child(image("frame/welcome/herdr.png").size(16).rounded(4)))
+      .child(side().pl(16).child(image("frame/welcome/herdr.png").size(16).flex_none().rounded(4)).child(div().w(MENUS_AT - 32).flex_none()).children(MENUS.map(menu)))
       .child(h_flex().id("command-center").w(380).min_w(0).h(24).px(10).gap(7).items_center().justify_center().rounded(6)
         .bg(t.chrome).border_1().border_color(t.border).hover(s => s.bg(t.hover)).cursor_pointer().tooltip("Comandos")
         .on_mouse_down("left", stop).on_click(() => run("app.palette"))

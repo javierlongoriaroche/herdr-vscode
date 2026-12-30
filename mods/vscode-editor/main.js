@@ -1,6 +1,6 @@
 import { View, div, svg } from "gpui-kit";
-import { h_flex, v_flex, Editor, ScrollHandle } from "gpui-base";
-import { spaces, panes, props, run, theme, settings, shared, readTextFile, nextCommand, closeOverlay, openOverlay, checking, home, exec, setShared, notify } from "herdr";
+import { h_flex, v_flex, Editor, Input, InputState, ScrollHandle } from "gpui-base";
+import { spaces, panes, props, run, theme, settings, shared, readTextFile, writeTextFile, nextCommand, closeOverlay, openOverlay, checking, home, exec, setShared, notify } from "herdr";
 import { docs, fileKey, docKey, otherSide, group, update, closeFile, sideOf, isSide, focusedGroup, focusGroup, moveTo, describe, openFile, openAside } from "./open.js";
 import { Doc } from "./doc.js";
 import { Diff } from "./diff.js";
@@ -14,7 +14,11 @@ const stop = (_e, cx) => cx.stop_propagation();
 
 /** The editor's keys. They're bound to its own context, so they win over the text field's and Herdr's, and only in here. */
 const KEYS = { "ctrl-f": "find", "ctrl-h": "replace", "ctrl-g": "line", "ctrl-\\": "split", "f3": "findnext", "shift-f3": "findprevious", "ctrl-shift-t": "reopen",
-  "ctrl-tab": "next", "ctrl-shift-tab": "previous", "ctrl-pagedown": "next", "ctrl-pageup": "previous", "f12": "definition" };
+  "ctrl-tab": "next", "ctrl-shift-tab": "previous", "ctrl-pagedown": "next", "ctrl-pageup": "previous", "f12": "definition", "f10": "menu",
+  "ctrl-z": "undo", "ctrl-shift-z": "redo", "ctrl-y": "redo", "ctrl-/": "comment", "ctrl-shift-/": "comment", "ctrl-ç": "comment", "alt-up": "lineup", "alt-down": "linedown", "alt-shift-up": "copyup", "alt-shift-down": "copydown",
+  "ctrl-shift-k": "deleteline", "ctrl-l": "selectline", "ctrl-shift-s": "saveas" };
+/** The ones that act on the text. In the find bar's fields those keys keep their usual meaning. */
+const TEXT = new Set(["undo", "redo", "cut", "copy", "paste", "selectall", "selectline", "comment", "lineup", "linedown", "copyup", "copydown", "duplicate", "deleteline"]);
 
 /** The main editor's share of the width for a pointer at `x`, leaving both sides usable. */
 export function shareAt(x, left, width) {
@@ -27,12 +31,20 @@ export default class EditorArea extends View {
   init(_props, cx) {
     this.handle = cx.focus_handle();
     if (props()?.closing) { this.handle.focus(); return; }
+    if (props()?.saveas) {
+      const { file } = props().saveas, name = file.lastIndexOf("/") + 1, dot = file.lastIndexOf(".");
+      this.path = InputState.new({ value: file });
+      this.path.set_selected_range({ start: name, end: dot > name ? dot : file.length });
+      this.path.on("submit", (_e, cx) => this.saveAs(cx));
+      this.path.focus();
+      return;
+    }
     this.scrolls = [ScrollHandle.new(), ScrollHandle.new()];
     this.shown = [];
     this.share = Number(localStorage.getItem("share")) || 0.5;
     this.focused = Date.now();
     this.finder = new Finder(this);
-    const bindings = Object.entries(KEYS).flatMap(([keystroke, name]) => ["VscodeEditor", "VscodeEditor > Input"].map(context => ({ keystroke, action: `vscode-editor::${name}`, context })));
+    const bindings = Object.entries(KEYS).flatMap(([keystroke, name]) => (TEXT.has(name) ? ["VscodeText", "VscodeText > Input"] : ["VscodeEditor", "VscodeEditor > Input"]).map(context => ({ keystroke, action: `vscode-editor::${name}`, context })));
     if (checking()) { cx.bind_keys(bindings); return; }
     keepKeys(cx, bindings);
     docs().clear();
@@ -106,6 +118,13 @@ export default class EditorArea extends View {
   async command(name, cx) {
     const space = this.space(), doc = this.doc();
     if (name === "save") await doc?.save?.(cx);
+    else if (TEXT.has(name)) doc?.edit?.(name, cx);
+    else if (name === "menu") globalThis[Symbol.for("vscode.menubar")]?.(0, true, true);
+    else if (name === "saveas") { if (doc?.code) openOverlay({ mod: "vscode-editor", kind: "dialog", width: 560, height: 180, props: { saveas: { key: docKey(focusedGroup(space.id), doc.file, doc.on), file: doc.file, id: focusedGroup(space.id) } } }); }
+    else if (name === "saveall") { for (const d of new Set([...docs().values()].filter(d => d.dirty))) if (d.dirty) await d.save(cx); }
+    else if (name === "revert") { const disk = doc?.code && await readTextFile(doc.file, { on: doc.on }); if (typeof disk === "string") doc.replace(disk); }
+    else if (name === "close") { const id = space && focusedGroup(space.id); if (id && group(id).active) this.close_file(space, id, group(id).active); }
+    else if (name === "format") await this.format(doc, cx);
     else if (name === "wrap") this.toggleWrap();
     else if (name === "focus") doc?.code?.focus();
     else if (name === "color") for (const d of [doc, doc?.twin?.()]) d?.recolor?.();
@@ -116,6 +135,41 @@ export default class EditorArea extends View {
     else if (name === "split") this.split();
     else if (name === "findnext" || name === "findprevious") this.finder.go(name === "findnext" ? 1 : -1);
     else if (["find", "replace", "line"].includes(name) && space) this.finder.open(name, focusedGroup(space.id), cx);
+  }
+
+  /** Saves the file and formats it with the project's Prettier, whether or not that's on when saving. */
+  async format(doc, cx) {
+    if (!doc?.write || doc.readonly || doc.on !== null || !await doc.write(cx)) return;
+    const before = doc.code.value();
+    await doc.format(cx);
+    if (!doc.problem && doc.code?.value() === before) notify({ title: "Sin cambios de formato", body: "El archivo ya estaba bien, o este proyecto no usa Prettier para él." });
+  }
+
+  /** Writes the text to a new file and shows it in place of the old one, which stays as it was on disk. */
+  async saveAs(cx) {
+    const { saveas, overlay } = props(), doc = docs().get(saveas.key), path = this.path.value().trim().replace(/^~(?=\/)/, home());
+    if (!doc?.code || !path) return;
+    try {
+      if (!path.startsWith("/") || path.endsWith("/")) throw new Error("Escribe la ruta completa del archivo.");
+      if (await readTextFile(path).then(text => text !== null, () => true)) throw new Error("Ya existe un archivo con ese nombre.");
+      await exec("mkdir", ["-p", path.slice(0, path.lastIndexOf("/")) || "/"]);
+      await writeTextFile(path, doc.text(), null);
+    } catch (error) { this.failed = String(error?.message ?? error); cx.notify(); return; }
+    closeOverlay(overlay);
+    if (!doc.twin()) doc.discard();
+    closeFile(saveas.id, saveas.file);
+    openFile(path, true);
+    globalThis[Symbol.for("vscode.filesView")]?.stale();
+  }
+
+  renderSaveAs(t) {
+    const close = () => closeOverlay(props().overlay);
+    return v_flex().id("save-as").size_full().p(18).gap(12).bg(t.popover).text_size(13).text_color(t.muted)
+      .on_key_down((e, cx) => { if (e.key === "escape") { close(); cx.stop_propagation(); } })
+      .child(div().text_size(14.5).font_semibold().text_color(t.foreground).child("Guardar como"))
+      .child(Input.new(this.path).h(32).px(9).rounded(5).border_1().border_color(t.accent).bg(t.background).text_size(13).text_color(t.foreground))
+      .child(div().flex_1().text_size(12).text_color(this.failed ? t.blocked : t.dim).child(this.failed ?? "Las carpetas que no existan se crean."))
+      .child(h_flex().justify_end().gap(8).child(this.button(t, "as-cancel", "Cancelar", false, close)).child(this.button(t, "as-save", "Guardar", true, cx => { cx.spawn(cx => this.saveAs(cx)); })));
   }
 
   /** Goes to where the name under the cursor is defined, or lists the candidates when there are several. */
@@ -161,6 +215,8 @@ export default class EditorArea extends View {
     if (path) openAside(path, otherSide(id));
   }
 
+  get wrapping() { return localStorage.getItem("wrap") === "1"; }
+
   toggleWrap() {
     const wrap = localStorage.getItem("wrap") !== "1";
     localStorage.setItem("wrap", wrap ? "1" : "0");
@@ -182,7 +238,7 @@ export default class EditorArea extends View {
 
   /** On quit or a layout switch: unsaved text is kept for the next start. */
   async close() {
-    if (props()?.closing) return;
+    if (props()?.closing || props()?.saveas) return;
     for (const doc of docs().values()) doc.keepDraft();
   }
 
@@ -312,8 +368,9 @@ export default class EditorArea extends View {
   render(cx) {
     const t = theme();
     if (props()?.closing) return this.renderClosing(t);
+    if (props()?.saveas) return this.renderSaveAs(t);
     const space = this.space(), side = space && group(sideOf(space.id)).files.length > 0;
-    const area = h_flex().id("editor-area").track_focus(this.handle).key_context("VscodeEditor");
+    const area = h_flex().id("editor-area").track_focus(this.handle).key_context(this.finder.typing ? "VscodeEditor" : "VscodeEditor VscodeText");
     for (const name of new Set(Object.values(KEYS))) area.on_action(`vscode-editor::${name}`, (_e, cx) => { cx.spawn(async cx => { await this.command(name, cx); cx.notify(); }); });
     return area.size_full().min_h(0).min_w(0).bg(t.background).text_color(t.foreground)
       .on_key_down((e, cx) => {

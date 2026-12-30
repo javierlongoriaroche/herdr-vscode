@@ -3,6 +3,7 @@ import { EditorState } from "gpui-base";
 import { docs, fileKey, focusedGroup, group, update } from "./open.js";
 import { languageOf } from "./language.js";
 import { formats, format, change, follow } from "./format.js";
+import { EDITS, History, linesAt } from "./edits.js";
 
 /** Marks a file as having unsaved changes, for the tab bar. */
 function setDirty(key, dirty) {
@@ -60,6 +61,7 @@ export class Doc {
     this.conflict = from.conflict;
     if (this.code.value() === value) return;
     const at = this.code.selected_range();
+    this.history?.reset(value);
     this.code.set_value(value);
     this.code.set_selected_range({ start: Math.min(at.start, value.length), end: Math.min(at.end, value.length) });
   }
@@ -103,6 +105,7 @@ export class Doc {
       this.restored = true;
       setDirty(this.key, true);
     }
+    this.history = new History(this.code.value());
   }
 
   /** An editor for a text. Coloring goes over the whole file at every key, so very long ones go without. */
@@ -114,10 +117,47 @@ export class Doc {
         variable: ["d", "sh"].includes(this.language) ? t.ansi1 : t.foreground, operator: t.foreground, punctuation: t.foreground, heading: t.ansi6, strong: "#f06431", emphasis: t.ansi5, code: t.ansi2, quote: t.ansi3, list: t.ansi1, link: t.ansi3 },
     });
     code.on("change", (_e, cx) => { if (this.code === code) this.changed(cx); });
+    code.on("focus", () => { this.hot = true; });
+    code.on("blur", () => { this.hot = false; this.left = Date.now(); });
     return code;
   }
 
-  /** Turns the colors on or off. The undo history starts over. */
+  /** Whether the keyboard is, or was a moment ago, in this file. */
+  get used() { return Boolean(this.hot) || Date.now() - (this.left ?? 0) < 400; }
+
+  /** Makes one change and leaves `select` selected. */
+  apply(edit) {
+    if (!edit || !this.code || this.readonly) return;
+    this.code.set_selected_range({ start: edit.start, end: edit.end });
+    this.code.replace(edit.text);
+    this.code.set_selected_range(edit.select);
+    this.code.focus();
+  }
+
+  /** Runs an edit from the menus or the keys: undo, redo, the clipboard, or one on whole lines. */
+  edit(name, cx) {
+    if (!this.code) return;
+    const text = this.code.value(), at = this.code.selected_range(), empty = at.start === at.end, line = linesAt(text, at);
+    this.note(text);
+    if (name === "undo" || name === "redo") { if (!this.readonly) this.apply(this.history.step(name === "undo" ? -1 : 1)); }
+    else if (name === "selectall") { this.code.focus(); this.code.set_selected_range({ start: 0, end: text.length }); }
+    else if (name === "selectline") { this.code.focus(); this.code.set_selected_range({ start: line.from, end: Math.min(text.length, line.to + 1) }); }
+    else if (name === "cut" || name === "copy") {
+      cx.write_to_clipboard(empty ? `${text.slice(line.from, line.to)}\n` : text.slice(at.start, at.end));
+      if (name === "cut") this.apply(empty ? EDITS.deleteline(text, at) : { ...at, text: "", select: { start: at.start, end: at.start } }); else this.code.focus();
+    } else if (name === "paste") {
+      const put = cx.read_from_clipboard()?.replace(/\r\n/g, "\n");
+      if (put) this.apply({ ...at, text: put, select: { start: at.start + put.length, end: at.start + put.length } });
+    } else if (EDITS[name]) this.apply(EDITS[name](text, at, this.file));
+  }
+
+  /** Keeps the undo history up to date with the text. */
+  note(text) {
+    const edit = this.history && change(this.history.text, text);
+    if (edit) this.history.note(edit, text, Date.now());
+  }
+
+  /** Turns the colors on or off. */
   recolor() {
     if (!this.code) return;
     const old = this.code, at = old.selected_range();
@@ -130,6 +170,7 @@ export class Doc {
   }
 
   changed(cx) {
+    this.note(this.code.value());
     // Setting a long text is slow, so the other copy follows at a pause. Only the copy in use passes its text on.
     if (!this.readonly && focusedGroup(this.space.split("|")[0]) === this.space && this.twin()) {
       this.pending?.cancel();
@@ -169,6 +210,7 @@ export class Doc {
     this.base = disk;
     this.conflict = false;
     if (this.code.value() !== plain) {
+      this.history?.reset(plain);
       this.code.set_value(plain);
       this.code.set_selected_range({ start: Math.min(at.start, plain.length), end: Math.min(at.end, plain.length) });
     }

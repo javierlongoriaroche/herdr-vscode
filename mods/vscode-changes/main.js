@@ -1,7 +1,8 @@
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, Scrollbar } from "gpui-base";
-import { spaces, panes, focused, exec, watchFolder, theme, window, props, shared } from "herdr";
+import { spaces, panes, focused, exec, watchFolder, theme, window, props, shared, openOverlay, checking } from "herdr";
 import { seti } from "./seti.js";
+import { menu, perform, stageFile, unstageFile, discardFile } from "./ops.js";
 import { openFile, inCommit, group, focusedGroup } from "./open.js";
 
 /** Draws a file's Seti icon in its color. */
@@ -88,8 +89,12 @@ export default class Changes extends View {
     this.input.on("focus", (_e, cx) => { this.typing = true; cx.notify(); });
     this.input.on("blur", (_e, cx) => { this.typing = false; cx.notify(); });
     this.refresh(cx);
-    cx.timer.every(500, cx => this.refreshIfDue(cx));
+    if (!checking()) globalThis[Symbol.for("vscode.changesView")] = this;
+    cx.timer.every(500, cx => { if (this.asked) { this.asked = false; this.refresh(cx, true); } this.refreshIfDue(cx); });
   }
+
+  /** Reads the changes again soon. */
+  again() { this.asked = true; }
 
   refreshIfDue(cx) {
     const active = window()?.active !== false, context = this.context;
@@ -195,7 +200,7 @@ export default class Changes extends View {
           const conflict = xy.includes("U") || xy === "AA" || xy === "DD";
           const s = conflict ? "U" : xy.includes("D") ? "D" : fresh || xy.includes("A") ? "A" : "M";
           const stat = stats[path] ?? { add: 0, del: 0 };
-          files.push({ path, status: s, fresh, ...stat });
+          files.push({ path, status: s, fresh, staged: !conflict && !fresh && xy[0] !== " ", loose: conflict || xy[1] !== " ", ...stat });
         }
         if (!this.current(context)) return;
         this.root = root; this.on = on; this.hasHead = hasHead; this.files = files; this.limited = entries.length > 1000; this.error = null;
@@ -214,28 +219,32 @@ export default class Changes extends View {
     openFile(file.fresh || (!this.hasHead && file.status === "A") ? path : inCommit("HEAD", path), keep);
   }
 
-  commit(cx) {
-    if (!this.message.trim() || !this.root || this.busy || this.loading || this.context?.key !== key()) return;
-    const root = this.root, on = this.on, context = this.context, message = this.message.trim();
-    this.busy = true; this.note = null;
-    cx.spawn(async (cx) => {
-      try {
-        for (const args of [["add", "-A"], ["commit", "-m", message]]) {
-          const r = await exec("git", args, { cwd: root, on });
-          if (r.code !== 0) throw new Error((r.stderr || r.stdout).trim());
-        }
-        if (this.current(context)) { this.message = ""; this.input.set_value(""); }
-      } catch (e) { if (this.current(context)) this.note = `No se ha podido hacer el commit: ${e}`; }
-      finally { this.busy = false; this.refresh(cx, true); cx.notify(); }
-    });
+  /** Runs one of the source control menu's operations on this checkout. */
+  git(label, work, cx) {
+    if (!this.root) return;
+    const at = { root: this.root, on: this.on ?? null }, view = globalThis[Symbol.for("vscode.editorView")];
+    view?.queue(cx => { cx.spawn(cx => perform(cx, at, { label, quiet: true, run: cx => work(cx, at) })); });
     cx.notify();
   }
+
+  /** Commits what's staged, or everything when nothing is. */
+  commit(cx) {
+    if (!this.message.trim() || !this.root || this.loading || shared("vscode.gitBusy") || this.context?.key !== key()) return;
+    const at = { root: this.root, on: this.on ?? null }, item = menu(at, { remotes: [] }).find(x => x?.id === "m-commit").items[0];
+    globalThis[Symbol.for("vscode.editorView")]?.queue(cx => { cx.spawn(cx => perform(cx, at, item)); });
+  }
+
+  /** Empties the message box once its commit is made. */
+  clear(message) { if (this.message.trim() === message) { this.message = ""; this.input.set_value(""); } }
 
   render(cx) {
     if (key() !== this.context?.key) this.refresh(cx);
     else this.refreshIfDue(cx);
     const t = theme(), add = this.files.reduce((n, f) => n + f.add, 0), del = this.files.reduce((n, f) => n + f.del, 0);
-    const enabled = Boolean(this.message.trim() && this.root && !this.busy && !this.loading);
+    const busy = shared("vscode.gitBusy"), mine = busy && busy.root === this.root ? busy.label : null, enabled = Boolean(this.message.trim() && this.root && !busy);
+    const ready = this.files.filter(f => f.staged), loose = this.files.filter(f => f.loose), groups = ready.length ? [["Almacenados provisionalmente", ready, true], ["Cambios", loose, false]].filter(([, list]) => list.length) : [[null, loose, false]];
+    const act = (id, icon, label, action) => div().id(id).size(20).flex_none().flex().items_center().justify_center().rounded(4).text_color(t.dim).hover(s => s.bg(t.raised).text_color(t.foreground)).tooltip(label).accessibility_label(label)
+      .on_mouse_down("left", (_e, cx) => cx.stop_propagation()).on_click((_e, cx) => { cx.stop_propagation(); action(cx); }).child(svg(`mods/workspace-chrome/${icon}.svg`).size(12));
     const bare = props()?.bare === true, here = spaces().find(s => s.active)?.id, shown = here && group(focusedGroup(here)).active;
     return v_flex().id("changes").size_full().min_h(0).overflow_hidden().text_color(t.foreground).text_size(13)
       .when(!bare, el => el.rounded(10).bg(t.background).border_1().border_color(t.border))
@@ -248,17 +257,22 @@ export default class Changes extends View {
         .when(!bare, el => el.border_b(1).border_color(t.border))
         .child((bare ? div().font_medium() : div().font_semibold()).child("Cambios"))
         .child(div().px(5).py(1).rounded(4).border_1().border_color(t.border).text_size(10).text_color(t.muted).child(`${this.files.length} ${this.files.length === 1 ? "archivo" : "archivos"}`))
-        .child(div().flex_1()).child(div().text_size(11).text_color(t.ansi2).child(`+${add}`)).child(div().text_size(11).text_color(t.ansi1).child(`−${del}`)))
+        .child(div().flex_1()).child(div().text_size(11).text_color(t.ansi2).child(`+${add}`)).child(div().text_size(11).text_color(t.ansi1).child(`−${del}`))
+        .when(Boolean(this.root), el => el.child(div().id("git-more").size(22).flex_none().flex().items_center().justify_center().rounded(5).text_color(t.muted).cursor_pointer().hover(s => s.bg(t.raised).text_color(t.foreground)).tooltip("Más acciones de Git").accessibility_label("Más acciones de Git")
+          .on_mouse_down("left", (_e, cx) => { cx.stop_propagation(); openOverlay({ mod: "vscode-git", kind: "popup", frame: "none", at: "pointer", width: 564, height: 440, props: { menu: { root: this.root, on: this.on ?? null } } }); }).child("···"))))
+      .when(Boolean(mine), el => el.child(div().px(14).pb(6).flex_none().text_size(11.5).text_color(t.accent).truncate().child(`${mine}…`)))
       // overflow_y_scrollbar() wraps the list, so its flex sizing never reached the panel's layout.
       .child(div().flex_1().min_h(44).relative()
-        .child(v_flex().id("changes-list").absolute().inset_0().overflow_y_scroll().p(6).children(this.files.map((f) => {
+        .child(v_flex().id("changes-list").absolute().inset_0().overflow_y_scroll().p(6).children(groups.flatMap(([title, list, staged]) => [...(title ? [div().px(8).pt(4).pb(2).flex_none().text_size(11).text_color(t.dim).child(`${title} (${list.length})`)] : []), ...list.map((f) => {
         const parts = f.path.split("/"), name = parts.pop();
-        return h_flex().id(`change-${f.path}`).h(28).flex_none().px(8).gap(8).items_center().rounded(7).cursor_pointer().when(shown === `${this.root}/${f.path}` || shown === inCommit("HEAD", `${this.root}/${f.path}`), (e) => e.bg(t.selected)).tooltip(`${f.path}\nClic: ver los cambios`).hover((s) => s.bg(t.hover)).on_click(e => this.pick(f, e.click_count > 1))
+        return h_flex().id(`change-${staged}-${f.path}`).h(28).flex_none().px(8).gap(8).items_center().rounded(7).cursor_pointer().when(shown === `${this.root}/${f.path}` || shown === inCommit("HEAD", `${this.root}/${f.path}`), (e) => e.bg(t.selected)).tooltip(`${f.path}\nClic: ver los cambios`).hover((s) => s.bg(t.hover)).on_click(e => this.pick(f, e.click_count > 1))
           .child(div().w(14).text_size(11).text_color(f.status === "A" ? t.ansi2 : f.status === "D" ? t.ansi1 : f.status === "U" ? t.ansi1 : t.blocked).child(f.status))
           .when(Boolean(name), e => e.child(fileIcon(name)))
           .child(h_flex().flex_1().min_w(0).child(div().text_color(t.dim).truncate().child(parts.length ? parts.join("/") + "/" : "")).child(div().max_w(260).min_w(0).truncate().child(name)))
-          .when(f.add > 0, (e) => e.child(div().text_size(11).text_color(t.ansi2).child(`+${f.add}`))).when(f.del > 0, (e) => e.child(div().text_size(11).text_color(t.ansi1).child(`−${f.del}`)));
-      })).when(!this.files.length, (e) => e.child(div().p(8).text_color(t.dim).child(this.error || (this.loading ? "Leyendo los cambios…" : this.root ? "No hay cambios sin confirmar" : "Sin carpeta")))))
+          .when(f.add > 0, (e) => e.child(div().text_size(11).text_color(t.ansi2).child(`+${f.add}`))).when(f.del > 0, (e) => e.child(div().text_size(11).text_color(t.ansi1).child(`−${f.del}`)))
+          .children(staged ? [act(`unstage-${f.path}`, "minus", "Cancelar el almacenamiento provisional", cx => this.git("Cancelar almacenamiento", (cx, at) => unstageFile(cx, at, f.path), cx))]
+            : [...(f.fresh ? [] : [act(`discard-${f.path}`, "x", "Descartar los cambios", cx => this.git("Descartar los cambios", (cx, at) => discardFile(cx, at, f.path), cx))]), act(`stage-${f.path}`, "plus", "Almacenar provisionalmente", cx => this.git("Almacenar", (cx, at) => stageFile(cx, at, f.path), cx))]);
+      })])).when(!this.files.length, (e) => e.child(div().p(8).text_color(t.dim).child(this.error || (this.loading ? "Leyendo los cambios…" : this.root ? "No hay cambios sin confirmar" : "Sin carpeta")))))
         .child(Scrollbar.vertical("changes-list").absolute().inset_0()))
       .when(this.limited, el => el.child(div().px(12).py(4).text_size(11).text_color(t.dim).child("Se muestran los primeros 1.000 archivos")))
       .when(Boolean(this.note), (e) => e.child(div().px(10).pb(8).text_size(11).text_color(t.ansi1).child(this.note)))

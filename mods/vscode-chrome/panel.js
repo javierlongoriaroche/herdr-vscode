@@ -1,4 +1,4 @@
-import { spaces, panes, terminals, focused, run, hc, window, layout, setShared, shared } from "herdr";
+import { spaces, panes, terminals, focused, run, hc, window, layout, setShared, shared, notify } from "herdr";
 
 const LABEL = "vscode.panel";
 export const EMPTY = { mod: "vscode-chrome", props: { part: "shell" } };
@@ -67,7 +67,7 @@ export class Shells {
     if (mine) {
       this.shown = space.id;
       this.starting = null;
-      if (this.put({ terminal: mine.address })) this.focus(mine.address);
+      if (this.put({ terminal: mine.address })) { this.focus(mine.address); this.type(mine.address, cx); }
       return;
     }
     if (this.shown === space.id) { this.shown = null; closePanel(); return; }
@@ -119,6 +119,21 @@ export class Shells {
     find(tree, "panel-shell").content = content;
     run("layout.set", { layout: tree });
     return false;
+  }
+
+  /** Types a line asked for from the menus, unless a program is running there. */
+  type(terminal, cx) {
+    const key = Symbol.for("vscode.shellRun"), asked = globalThis[key];
+    if (!asked) return;
+    globalThis[key] = null;
+    if (Date.now() - asked.at > 8000) return;
+    cx.spawn(async () => {
+      const { foreground } = JSON.parse((await hc(["get", terminal, "--json"])).stdout);
+      if (!/^-?(ba|z|fi|da|k)?sh$/.test(foreground?.name ?? "")) { notify({ title: "La terminal está ocupada", body: `Ahora ejecuta «${foreground?.name ?? "otro programa"}». Termínalo y vuelve a probar.` }); return; }
+      const away = asked.dir && asked.dir !== foreground.cwd;
+      await hc(["send", terminal, away ? `(cd '${asked.dir.replace(/'/g, "'\\''")}' && ${asked.text})` : asked.text]);
+      run("pane.focus", { terminal });
+    });
   }
 
   /** Gives the terminal the keyboard when the person has just opened it. */
