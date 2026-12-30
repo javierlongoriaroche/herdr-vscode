@@ -269,6 +269,8 @@ export async function perform(cx, at, item) {
   running.add(key);
   setShared("vscode.gitBusy", { ...at, label: item.label.replace(/\.\.\.$/, "") });
   try {
+    // The panel's own fetch holds the same locks: let it finish first.
+    for (let n = 0; n < 200 && Date.now() - (globalThis[Symbol.for("vscode.fetching")] || 0) < 60000; n++) await cx.sleep(100);
     const out = await item.run(cx);
     if (out !== null && out !== undefined && out !== false && !item.quiet) notify({ title: `${item.label.replace(/\.\.\.$/, "")}: ${base(at.root)}`, body: String(out).trim().split("\n").filter(Boolean).pop()?.slice(0, 200) || "Hecho.", level: "success" });
   } catch (error) {
