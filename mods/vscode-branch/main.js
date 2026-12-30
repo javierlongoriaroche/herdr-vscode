@@ -33,7 +33,7 @@ export default class Branches extends View {
     this.busy = true;
     this.error = null;
     cx.spawn(async cx => {
-      try { await change(root, on, branch); closeOverlay(overlay); } catch (error) { this.error = String(error?.message ?? error).slice(0, 400); }
+      try { await change(root, on, branch); globalThis[Symbol.for("vscode.worktrees")]?.(); globalThis[Symbol.for("vscode.changesView")]?.again(); closeOverlay(overlay); } catch (error) { this.error = String(error?.message ?? error).slice(0, 400); }
       this.busy = false;
       cx.notify();
     });

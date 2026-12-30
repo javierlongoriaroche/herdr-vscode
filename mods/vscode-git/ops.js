@@ -183,10 +183,11 @@ export function menu(at, s) {
   const none = !s, noRemote = none || !s.remotes.length, noHead = none || !s.head, noStash = none || !s.stashes, item = (id, label, run, off = none, quiet = false) => ({ id, label, run, off, quiet });
   const open = spec => async () => { openOverlay(spec); return null; };
   const pulls = item("pull", "Incorporar cambios", cx => pull(cx, at), noRemote), pushes = item("push", "Insertar", cx => push(cx, at), noRemote || noHead), fetches = item("fetch", "Capturar", () => git(at, ["fetch"]), noRemote);
+  const checkout = item("checkout", "Desproteger en...", open({ mod: "vscode-branch", kind: "dialog", width: 460, height: 400, props: { root: at.root, on: at.on } }), noHead);
   const publish = item("publish", "Publicar rama...", cx => push(cx, at), noRemote || noHead || !s.branch || s.upstream === `${s.remote}/${s.branch}`);
   return [
     pulls, pushes, item("clone", "Clonar...", cx => clone(cx, at), at.on !== null),
-    item("checkout", "Desproteger en...", open({ mod: "vscode-branch", kind: "dialog", width: 460, height: 400, props: { root: at.root, on: at.on } }), noHead), fetches,
+    checkout, fetches,
     null,
     { id: "m-commit", label: "Commit", items: [
       item("commit", "Commit", cx => commit(cx, at, "smart")), item("commit-staged", "Commit de lo almacenado provisionalmente", cx => commit(cx, at, "staged"), none || !s.staged), item("commit-all", "Commit de todo", cx => commit(cx, at, "all")),
@@ -218,6 +219,8 @@ export function menu(at, s) {
       { ...fetches, id: "fetch2", label: "Fetch" }, item("prune", "Fetch (eliminar referencias antiguas)", () => git(at, ["fetch", "--prune"]), noRemote), item("fetch-all", "Fetch de todos los remotos", () => git(at, ["fetch", "--all"]), noRemote),
     ] },
     { id: "m-branch", label: "Rama", items: [
+      { ...checkout, id: "switch", label: "Cambiar de rama..." },
+      null,
       item("merge", "Fusionar rama...", async cx => { const b = await pickBranch(cx, at, `Fusionar en «${s.branch || "HEAD"}»`, b => !b.current); return b && await careful(cx, at) ? git(at, ["merge", "--no-edit", b.remote ? `${b.remote}/${b.name}` : b.name]) : null; }, noHead),
       item("rebase", "Fusionar rama mediante cambio de base...", async cx => { const b = await pickBranch(cx, at, `Cambiar la base de «${s.branch || "HEAD"}» a`, b => !b.current); return b && await careful(cx, at) ? git(at, ["rebase", b.remote ? `${b.remote}/${b.name}` : b.name]) : null; }, noHead),
       null,
@@ -266,6 +269,8 @@ export async function perform(cx, at, item) {
   running.add(key);
   setShared("vscode.gitBusy", { ...at, label: item.label.replace(/\.\.\.$/, "") });
   try {
+    // The panel's own fetch holds the same locks: let it finish first.
+    for (let n = 0; n < 200 && Date.now() - (globalThis[Symbol.for("vscode.fetching")] || 0) < 60000; n++) await cx.sleep(100);
     const out = await item.run(cx);
     if (out !== null && out !== undefined && out !== false && !item.quiet) notify({ title: `${item.label.replace(/\.\.\.$/, "")}: ${base(at.root)}`, body: String(out).trim().split("\n").filter(Boolean).pop()?.slice(0, 200) || "Hecho.", level: "success" });
   } catch (error) {
