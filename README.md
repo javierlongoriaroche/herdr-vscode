@@ -28,6 +28,7 @@ Antes de cambiar nada guarda una copia en `~/.config/herdr-app/backups/`. No toc
 
 - **Editor** con pestañas, dos editores en paralelo, buscar y reemplazar, colores por lenguaje y recuperación de lo que no se guardó.
 - **Menú superior** como el de VS Code: Archivo, Editar, Selección, Ver, Ir, Ejecutar, Terminal y Ayuda. «Ejecutar» lista los scripts del `package.json`.
+- **Menú de Git** («···» en cada worktree y en «Cambios»): pull, push, commit, ramas, remotos, stash, etiquetas, árboles de trabajo y la salida de Git. Cada archivo se puede almacenar provisionalmente o descartar por separado.
 - **Panel inferior** con los problemas de ESLint y una terminal propia de cada space, aparte de los chats de los agentes.
 - **Aviso rojo** en la barra inferior cuando un agente te necesita: al pulsarlo, vas a él.
 - **Archivos** con iconos Seti y menú de clic derecho.

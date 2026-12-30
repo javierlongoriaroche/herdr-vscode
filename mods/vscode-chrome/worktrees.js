@@ -36,7 +36,11 @@ export class Worktrees {
   constructor(cx) {
     this.repos = null;
     this.error = null;
-    if (!checking()) cx.timer.every(15000, cx => { if (window()?.active !== false) this.load(cx); });
+    if (checking()) return;
+    cx.timer.every(15000, cx => { if (window()?.active !== false) this.load(cx); });
+    // The Git menu asks for a new look once it has changed something.
+    globalThis[Symbol.for("vscode.worktrees")] = () => { this.stale = true; };
+    cx.timer.every(500, cx => { if (this.stale) { this.stale = false; this.load(cx); } });
   }
 
   place() {
@@ -83,15 +87,19 @@ export class Worktrees {
       .hover(s => s.bg(t.raised).text_color(t.foreground)).tooltip(label).accessibility_label(label)
       .on_mouse_down("left", (_e, cx) => cx.stop_propagation()).on_click((_e, cx) => { cx.stop_propagation(); action(); })
       .child(svg(`mods/workspace-chrome/${icon}.svg`).size(13));
+    const git = tree => openOverlay({ mod: "vscode-git", kind: "popup", frame: "none", at: "pointer", width: 564, height: 440, props: { menu: { root: tree.path, on } } });
     const row = (tree, main) => h_flex().id(`tree-${tree.path}`).h(28).flex_none().pl(main ? 8 : 24).pr(4).gap(7).items_center().rounded(7).cursor_pointer()
       .when(tree.path === shown, el => el.bg(t.selected)).hover(s => s.bg(t.hover)).tooltip(`${tree.path}\n${tree.branch ?? "sin rama"}`)
+      .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); git(tree); })
       .on_click(() => setShared("vscode.checkout", chosen === tree.path ? null : { space: space?.id, path: tree.path }))
       .child(svg(`mods/workspace-chrome/${main ? "folder" : "git-branch"}.svg`).size(14).flex_none().text_color(main ? t.muted : t.dim))
       .child(div().flex_none().max_w(120).truncate().text_color(t.foreground).child(base(tree.path)))
       .child(div().flex_1().min_w(0).truncate().text_size(11.5).text_color(t.dim).child(tree.branch ?? "sin rama"))
       .when(main, el => el.child(button(`new-${tree.path}`, "plus", "Nuevo worktree", () =>
         openOverlay({ mod: "worktree", kind: "dialog", width: 440, height: 260, props: { folder: tree.path, machine: on, action: "new" } }))))
-      .child(button(`open-${tree.path}`, "terminal", "Abrir en un espacio", () => this.open(tree.path, on)));
+      .child(button(`open-${tree.path}`, "terminal", "Abrir en un espacio", () => this.open(tree.path, on)))
+      .child(div().id(`git-${tree.path}`).size(22).flex_none().flex().items_center().justify_center().rounded(5).text_color(t.dim).hover(s => s.bg(t.raised).text_color(t.foreground)).tooltip("Más acciones de Git").accessibility_label("Más acciones de Git")
+        .on_mouse_down("left", (_e, cx) => { cx.stop_propagation(); git(tree); }).on_click((_e, cx) => cx.stop_propagation()).child("···"));
     const empty = this.error || (this.repos ? "Aquí no hay repositorios de Git" : "Leyendo los worktrees…");
     return v_flex().size_full().min_h(0).overflow_hidden().text_size(13)
       .child(h_flex().h(32).flex_none().px(14).items_center().text_size(12.5).font_medium().text_color(t.foreground).child("Worktrees"))
