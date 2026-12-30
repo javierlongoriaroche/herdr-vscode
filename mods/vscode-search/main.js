@@ -230,6 +230,7 @@ export default class Search extends View {
       this.ask = ask.at;
       if (Date.now() - ask.at < 3000) cx.timer.after(20, cx => {
         if (ask.text && ask.text !== this.text.value()) { this.text.set_value(ask.text); this.start(cx); }
+        if (ask.replace && !this.options.replace) { this.options.replace = true; this.start(cx); }
         this.text.focus();
         this.text.select_all?.();
       });

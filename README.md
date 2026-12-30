@@ -27,6 +27,7 @@ Antes de cambiar nada guarda una copia en `~/.config/herdr-app/backups/`. No toc
 ## Qué incluye
 
 - **Editor** con pestañas, dos editores en paralelo, buscar y reemplazar, colores por lenguaje y recuperación de lo que no se guardó.
+- **Menú superior** como el de VS Code: Archivo, Editar, Selección, Ver, Ir, Ejecutar, Terminal y Ayuda. «Ejecutar» lista los scripts del `package.json`.
 - **Panel inferior** con los problemas de ESLint y una terminal propia de cada space, aparte de los chats de los agentes.
 - **Aviso rojo** en la barra inferior cuando un agente te necesita: al pulsarlo, vas a él.
 - **Archivos** con iconos Seti y menú de clic derecho.
@@ -43,6 +44,11 @@ Antes de cambiar nada guarda una copia en `~/.config/herdr-app/backups/`. No toc
 | `Ctrl+F` / `Ctrl+H` / `Ctrl+G` | Buscar, reemplazar o ir a una línea en el archivo |
 | `F12` | Ir a la definición (JavaScript y TypeScript) |
 | `Ctrl+\` | Dividir el editor |
+| `F10` | Abrir el menú superior desde el editor |
+| `Ctrl+Mayús+S` | Guardar como |
+| `Alt+↑` / `Alt+↓` | Mover la línea (con `Mayús`, copiarla) |
+| `Ctrl+L` / `Ctrl+Mayús+K` | Seleccionar o eliminar la línea |
+| `Ctrl+Mayús+7` / `Ctrl+/` | Comentar la línea |
 | `Ctrl+ñ` / `` Ctrl+` `` | Terminal bajo el editor |
 | `Ctrl+Mayús+M` | Problemas de ESLint |
 | `Ctrl+Mayús+H` | Sesiones anteriores de Claude |
