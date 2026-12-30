@@ -263,16 +263,53 @@
               "min": 160
             },
             {
-              "id": "problems",
-              "type": "block",
+              "id": "panel",
+              "type": "column",
+              "resizable": false,
               "hidden": true,
               "size": {
-                "weight": 1
+                "px": 270
               },
-              "min": 90,
-              "content": {
-                "mod": "vscode-problems"
-              }
+              "min": 110,
+              "children": [
+                {
+                  "id": "panel-head",
+                  "type": "block",
+                  "size": {
+                    "px": 32
+                  },
+                  "content": {
+                    "mod": "vscode-chrome",
+                    "props": {
+                      "part": "panel"
+                    }
+                  }
+                },
+                {
+                  "id": "panel-views",
+                  "type": "stack",
+                  "active": "panel-shell",
+                  "children": [
+                    {
+                      "id": "panel-problems",
+                      "type": "block",
+                      "content": {
+                        "mod": "vscode-problems"
+                      }
+                    },
+                    {
+                      "id": "panel-shell",
+                      "type": "block",
+                      "content": {
+                        "mod": "vscode-chrome",
+                        "props": {
+                          "part": "shell"
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
             }
           ]
         },
