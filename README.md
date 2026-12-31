@@ -6,7 +6,7 @@ Convierte [Herdr](https://herdr.dev) en algo muy parecido a VS Code: archivos a 
 
 ## Instalar
 
-Necesitas Linux, Herdr (abierto al menos una vez), Git y Node.js 18 o posterior.
+Necesitas Linux, Herdr (abierto al menos una vez), Git y Node.js 18 o posterior con npm. El instalador descarga TypeScript 7.1.2 (unos 35 MB) en `~/.config/herdr-app/tools/typescript`, fuera de tus proyectos.
 
 ```sh
 git clone <dirección de este repo> herdr-vscode
@@ -27,6 +27,7 @@ Antes de cambiar nada guarda una copia en `~/.config/herdr-app/backups/`. No toc
 ## Qué incluye
 
 - **Editor** con pestañas, dos editores en paralelo, buscar y reemplazar, colores por lenguaje y recuperación de lo que no se guardó.
+- **TypeScript y JavaScript**: definición exacta, todos los usos, tipo y documentación, y sugerencias que añaden el `import`. El servidor se abre la primera vez que lo usas y se cierra tras 10 minutos sin usarlo, o con un clic en «TypeScript» en la barra inferior.
 - **Menú superior** como el de VS Code: Archivo, Editar, Selección, Ver, Ir, Ejecutar, Terminal y Ayuda. «Ejecutar» lista los scripts del `package.json`.
 - **Menú de Git** («···» en cada worktree y en «Cambios»): pull, push, commit, ramas, remotos, stash, etiquetas, árboles de trabajo y la salida de Git. Cada archivo se puede almacenar provisionalmente o descartar por separado.
 - **Commits pendientes** en cada worktree: `↓` por incorporar y `↑` por subir. Al abrir el control de código se consulta el remoto (`git fetch`), y cada 3 minutos mientras siga abierto.
@@ -46,6 +47,9 @@ Antes de cambiar nada guarda una copia en `~/.config/herdr-app/backups/`. No toc
 | `Ctrl+Mayús+F` | Buscar y reemplazar en todos los archivos |
 | `Ctrl+F` / `Ctrl+H` / `Ctrl+G` | Buscar, reemplazar o ir a una línea en el archivo |
 | `F12` | Ir a la definición (JavaScript y TypeScript) |
+| `Mayús+F12` | Todos los usos |
+| `Ctrl+K` `Ctrl+I` | Tipo y documentación de lo que hay bajo el cursor |
+| `Ctrl+Espacio` | Sugerencias |
 | `Ctrl+\` | Dividir el editor |
 | `F10` | Abrir el menú superior desde el editor |
 | `Ctrl+Mayús+S` | Guardar como |
@@ -86,6 +90,7 @@ En los demás: `git pull && ./install.sh`.
 - Probado con Herdr 0.1.21 en Linux. Una versión posterior podría necesitar ajustes. En macOS y Windows no está probado.
 - Los módulos ejecutan programas en tu ordenador: `git`, `node`, `gio`, y el ESLint y el Prettier de cada proyecto. Lee el código antes de instalarlo, como con cualquier extensión.
 - Al importar se leen los archivos `.code-workspace` de tu carpeta personal y la lista de recientes de VS Code, sin cambiarlos. Los ajustes y extensiones del workspace no se importan, ni las carpetas de otros ordenadores.
+- El servidor de TypeScript ocupa más cuanto mayor es el proyecto: más de 1 GB en uno de unos 14.000 archivos. Solo escucha en tu ordenador, y como mucho hay dos abiertos. En los spaces de otros ordenadores no funciona, y `F12` busca por nombre.
 - La terminal de abajo sigue abierta aunque ocultes el panel o cierres Herdr. Termina con `exit`, con la papelera del panel o al cerrar su space. No funciona en los spaces de otros ordenadores.
 - El panel de sesiones lee `~/.claude` y `~/.claude-*` en tu ordenador, y no envía nada fuera.
 - Herdr no trae los colores de TypeScript; se usan los del lenguaje más parecido. Los archivos de más de 800 líneas se abren sin color.

@@ -62,6 +62,17 @@ function tabName(tab, lead) {
 
 const stop = (_e, cx) => cx.stop_propagation();
 
+/** Leaves the keyboard in the editor when a click on the status bar took it from there. */
+function keepKeyboard(doc) { if (doc?.used) globalThis[Symbol.for("vscode.editorView")]?.back(); }
+
+/** What the status bar says of the TypeScript server, or null when it has nothing to do with the open file. */
+function typesLabel(doc) {
+  const types = globalThis[Symbol.for("vscode.types")];
+  if (types?.state === "opening") return "TypeScript: abriendo…";
+  if (types?.state === "on") return `TypeScript: ${types.mb >= 1000 ? `${(types.mb / 1024).toFixed(1).replace(".", ",")} GB` : types.mb ? `${types.mb} MB` : "sí"}`;
+  return types && doc?.code && doc.on === null && /\.[cm]?[jt]sx?$/.test(doc.file ?? "") ? "TypeScript: no" : null;
+}
+
 /** The names of the menus, as in the vscode-menubar mod, which draws them once one is open. */
 const MENUS = ["Archivo", "Editar", "Selección", "Ver", "Ir", "Ejecutar", "Terminal", "Ayuda"];
 /** Herdr keeps popups 8px away from the window's edges: the names start there too, so both bars match. */
@@ -86,7 +97,8 @@ export default class VscodeChrome extends View {
       if (window()?.active !== false) this.repo.follow(doc?.what ? doc.what.file.slice(0, doc.what.file.lastIndexOf("/")) : doc?.file ? doc.file.slice(0, doc.file.lastIndexOf("/")) : pane?.cwd ?? space?.folder, space?.machine ?? null, cx);
       const now = this.cursor();
       this.repo.blame(doc, Number(/^Ln (\d+)/.exec(now ?? "")?.[1]), cx);
-      if (now !== this.at || doc?.plain !== this.plain) { this.at = now; this.plain = doc?.plain; cx.notify(); }
+      const types = typesLabel(doc);
+      if (now !== this.at || doc?.plain !== this.plain || types !== this.types) { this.at = now; this.plain = doc?.plain; this.types = types; cx.notify(); }
     });
     if (props()?.part === "worktrees") this.worktrees = new Worktrees(cx);
   }
@@ -244,8 +256,10 @@ export default class VscodeChrome extends View {
       .when(Boolean(editor?.code), el => el
         .child(item("status-problems", () => togglePanel("panel-problems")).tooltip("Problemas de ESLint en este archivo (Ctrl+Mayús+M)").child(found?.errors == null || panelView() !== "panel-problems" ? "Problemas"
           : found.errors || found.warnings ? [found.errors && `${found.errors} ${found.errors === 1 ? "error" : "errores"}`, found.warnings && `${found.warnings} ${found.warnings === 1 ? "aviso" : "avisos"}`].filter(Boolean).join(", ") : "Sin problemas"))
-        .child(item("status-prettier", () => setShared("vscode.prettier", !prettier)).tooltip(prettier ? "Al guardar se da formato con el Prettier del proyecto. Clic para desactivarlo." : "Clic para dar formato con el Prettier del proyecto al guardar.")
+        .child(item("status-prettier", () => { keepKeyboard(editor); setShared("vscode.prettier", !prettier); }).tooltip(prettier ? "Al guardar se da formato con el Prettier del proyecto. Clic para desactivarlo." : "Clic para dar formato con el Prettier del proyecto al guardar.")
           .text_color(prettier ? t.foreground : t.muted).child(prettier ? "Prettier: sí" : "Prettier: no")))
+      .when(Boolean(typesLabel(editor)), el => { const off = typesLabel(editor) === "TypeScript: no"; return el.child(item("status-types", () => { keepKeyboard(editor); const view = globalThis[Symbol.for("vscode.editorView")]; view?.queue(cx => { cx.spawn(cx => view.command("types", cx)); }); })
+        .tooltip(off ? "Servidor de TypeScript cerrado. Se abre solo con F12, Mayús+F12 o Ctrl+Espacio. Clic para abrirlo ya." : "Memoria del servidor de TypeScript. Clic para cerrarlo ahora. Se cierra solo tras 10 minutos sin usarlo.").text_color(off ? t.muted : t.foreground).child(typesLabel(editor))); })
       .when(Boolean(editor?.code), el => el.children([this.at ?? this.cursor(), editor.indent.tabs ? "Tabuladores" : `Espacios: ${editor.indent.size}`, "UTF-8", editor.crlf ? "CRLF" : "LF", editor.file.split(".").pop().toUpperCase().slice(0, 12)]
         .filter(Boolean).map(text => div().px(8).flex_none().child(text))))
       .when(!editor?.code && Boolean(pane?.cwd), el => el.child(div().px(8).min_w(0).truncate().text_color(t.muted).child(pane.cwd)))

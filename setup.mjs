@@ -66,13 +66,35 @@ function backup() {
   say(`Copia de seguridad: ${folder}`);
 }
 
+/** The TypeScript the editor asks for definitions, uses and types. It has a folder of its own, away from any project. */
+const TOOLS = join(APP, "tools", "typescript"), TYPESCRIPT = "7.1.2";
+
+/** Closes the TypeScript server left open, if the noted process is still ours. */
+function endTypes() {
+  const { pid } = readState(join(TOOLS, "server.json"));
+  try { if (pid && readFileSync(`/proc/${pid}/cmdline`, "utf8").includes("vscode-types/bridge.cjs")) process.kill(pid, "SIGTERM"); } catch {}
+}
+function readState(file) { try { return JSON.parse(readFileSync(file, "utf8")) ?? {}; } catch { return {}; } }
+
+/** Downloads TypeScript when it isn't there yet. Without it, everything else works the same. */
+function installTypes() {
+  if (readState(join(TOOLS, "node_modules/typescript/package.json")).version === TYPESCRIPT) return;
+  say("Descargando TypeScript (unos 35 MB)...");
+  mkdirSync(TOOLS, { recursive: true, mode: 0o700 });
+  const args = ["install", "--prefix", TOOLS, "--ignore-scripts", "--no-audit", "--no-fund", "--save-exact", `typescript@${TYPESCRIPT}`];
+  const done = spawnSync("npm", args, { encoding: "utf8", timeout: 180000, cwd: TOOLS });
+  if (done.status !== 0) say(`Aviso: no se ha podido descargar TypeScript. F12 buscará por nombre. Para probar otra vez: npm ${args.join(" ")}`);
+}
+
 function install(theme) {
   needHerdr();
   const keys = readJson(join(APP, "keys.json"), {}), settings = readJson(join(APP, "settings.json"), {});
   backup();
   remember(keys, settings);
   for (const name of mods(APP)) if (!mods(REPO).includes(name)) say(`Aviso: ${name} no es de este repo; lo dejo como está.`);
+  endTypes();
   for (const name of mods(REPO)) copyMod(join(REPO, "mods", name), join(APP, "mods", name));
+  installTypes();
   mkdirSync(join(APP, "themes"), { recursive: true });
   cpSync(join(REPO, THEME), join(APP, THEME));
   cpSync(join(REPO, LAYOUT), join(APP, LAYOUT));
@@ -95,6 +117,8 @@ function uninstall() {
   backup();
   if (running()) herdr("do", "layout.switch", JSON.stringify({ name: "main" }));
   endShells();
+  endTypes();
+  rmSync(TOOLS, { recursive: true, force: true });
   for (const name of mods(REPO)) rmSync(join(APP, "mods", name), { recursive: true, force: true });
   for (const file of [LAYOUT, THEME]) rmSync(join(APP, file), { force: true });
   delete keys[SECTION];
