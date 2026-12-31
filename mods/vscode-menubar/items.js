@@ -113,7 +113,7 @@ export function menus(editor, found) {
       null,
       edit("next", "Editor siguiente", "Ctrl+Tab", now.files.length > 1), edit("previous", "Editor anterior", "Ctrl+Mayús+Tab", now.files.length > 1),
       null,
-      { id: "nextspace", label: "Space siguiente", hint: "Ctrl+Mayús+AvPág", off: spaces().length < 2, run: cmd("space.next") }, { id: "prevspace", label: "Space anterior", hint: "Ctrl+Mayús+RePág", off: spaces().length < 2, run: cmd("space.prev") },
+      { id: "nextspace", label: "Space siguiente", hint: "Ctrl+Mayús+AvPág", off: spaces().length < 2, run: () => run("vscode-chrome.space-next") }, { id: "prevspace", label: "Space anterior", hint: "Ctrl+Mayús+RePág", off: spaces().length < 2, run: () => run("vscode-chrome.space-previous") },
       null,
       { id: "nextagent", label: "Agente siguiente", off: !agents().length, run: cmd("agent.next") }, { id: "waiting", label: "Ir al agente que te necesita", off: !waiting, run: chrome("answer") },
     ] },

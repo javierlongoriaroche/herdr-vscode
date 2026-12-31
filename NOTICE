@@ -3,7 +3,7 @@ Licencia Apache 2.0 (ver LICENSE).
 
 Incluye trabajo de otros proyectos:
 
-- Herdr (Apache 2.0). La disposición y los módulos vscode-files, vscode-changes y vscode-agents parten de los que trae Herdr, modificados.
+- Herdr (Apache 2.0). La disposición y los módulos vscode-files, vscode-changes, vscode-agents y vscode-spaces parten de los que trae Herdr, modificados.
 - Seti UI, de Jesse Weed (MIT). Iconos de archivo, convertidos a SVG. Licencia en mods/vscode-files/seti/LICENSE.txt.
 - Kimbie Dark, el tema incluido en Visual Studio Code. Los colores están adaptados a Herdr.
 

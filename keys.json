@@ -7,6 +7,17 @@
     "ctrl-shift-h": "vscode-chrome.sessions",
     "ctrl-shift-i": "mod.open:vscode-import",
     "ctrl-ñ": "vscode-chrome.terminal",
-    "ctrl-`": "vscode-chrome.terminal"
+    "ctrl-`": "vscode-chrome.terminal",
+    "ctrl-shift-pagedown": "vscode-chrome.space-next",
+    "ctrl-shift-pageup": "vscode-chrome.space-previous",
+    "alt-1": "vscode-chrome.space-1",
+    "alt-2": "vscode-chrome.space-2",
+    "alt-3": "vscode-chrome.space-3",
+    "alt-4": "vscode-chrome.space-4",
+    "alt-5": "vscode-chrome.space-5",
+    "alt-6": "vscode-chrome.space-6",
+    "alt-7": "vscode-chrome.space-7",
+    "alt-8": "vscode-chrome.space-8",
+    "alt-9": "vscode-chrome.space-9"
   }
 }

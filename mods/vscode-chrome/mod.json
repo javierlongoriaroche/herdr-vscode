@@ -13,6 +13,18 @@
    "command": "vscode-chrome.sessions",
    "group": "Agentes",
    "words": "historial chats resume sessions"
+  },
+  {
+   "title": "Ocultar este space",
+   "command": "vscode-chrome.space-hide",
+   "group": "Spaces",
+   "words": "hide space"
+  },
+  {
+   "title": "Mostrar todos los spaces ocultos",
+   "command": "vscode-chrome.space-showall",
+   "group": "Spaces",
+   "words": "show hidden unhide"
   }
  ]
 }
