@@ -33,6 +33,7 @@ Antes de cambiar nada guarda una copia en `~/.config/herdr-app/backups/`. No toc
 - **Commits pendientes** en cada worktree: `↓` por incorporar y `↑` por subir. Al abrir el control de código se consulta el remoto (`git fetch`), y cada 3 minutos mientras siga abierto.
 - **Panel inferior** con los problemas de ESLint y una terminal propia de cada space, aparte de los chats de los agentes.
 - **Cerrar agentes** desde su lista, con la × de cada fila. Si está trabajando o esperándote, pregunta antes. La conversación se guarda en «Sesiones anteriores».
+- **Ocultar spaces** con clic derecho → «Hide». Siguen abiertos, en la sección «Hidden» al final de la lista; el ojo los devuelve a su sitio.
 - **Aviso rojo** en la barra inferior cuando un agente te necesita: al pulsarlo, vas a él.
 - **Archivos** con iconos Seti y menú de clic derecho.
 - **Control de código**: cambios (con su número en el icono), worktrees, ramas y línea de tiempo.
@@ -57,6 +58,8 @@ Antes de cambiar nada guarda una copia en `~/.config/herdr-app/backups/`. No toc
 | `Ctrl+L` / `Ctrl+Mayús+K` | Seleccionar o eliminar la línea |
 | `Ctrl+Mayús+7` / `Ctrl+/` | Comentar la línea |
 | `Ctrl+ñ` / `` Ctrl+` `` | Terminal bajo el editor |
+| `Ctrl+Mayús+AvPág` / `Ctrl+Mayús+RePág` | Space siguiente o anterior, sin pasar por los ocultos |
+| `Alt+1` … `Alt+9` | Ir a un space por su posición entre los visibles |
 | `Ctrl+Mayús+M` | Problemas de ESLint |
 | `Ctrl+Mayús+H` | Sesiones anteriores de Claude |
 | `Ctrl+Mayús+I` | Importar workspaces de VS Code |

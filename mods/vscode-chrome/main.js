@@ -6,6 +6,7 @@ import { Repo } from "./repo.js";
 import { Changes } from "./changes.js";
 import { find, panelView, togglePanel, openPanel, closePanel, endShell, Shells } from "./panel.js";
 import { activeDoc, openFile, inCommit } from "./open.js";
+import { go, hide, showAll } from "./hidden.js";
 
 const VIEWS = [
   { id: "explorer", label: "Archivos, espacios y agentes", icon: "mods/workspace-chrome/files.svg" },
@@ -62,6 +63,14 @@ function tabName(tab, lead) {
 
 const stop = (_e, cx) => cx.stop_propagation();
 
+/** Moves among the listed spaces, or hides the one in use. These live here because the list isn't always on screen. */
+function spaceCommand(name) {
+  const active = spaces().find(s => s.active);
+  if (name === "hide") { if (active) hide(active.id); }
+  else if (name === "showall") showAll();
+  else go(name);
+}
+
 /** Leaves the keyboard in the editor when a click on the status bar took it from there. */
 function keepKeyboard(doc) { if (doc?.used) globalThis[Symbol.for("vscode.editorView")]?.back(); }
 
@@ -88,7 +97,7 @@ export default class VscodeChrome extends View {
   init(_props, cx) {
     this.scroll = ScrollHandle.new();
     this.pressed = null;
-    if (props()?.part === "activity" && !checking()) cx.spawn(async () => { for (;;) { const command = await nextCommand(); if (command === "search") searchFiles(); else if (command === "problems") togglePanel("panel-problems"); else if (command === "terminal") togglePanel("panel-shell"); else if (command === "answer") answer(); else if (command === "endshell") endShell(); else if (command === "replace") searchFiles(true); else if (command === "sessions") toggleSessions(); } });
+    if (props()?.part === "activity" && !checking()) cx.spawn(async () => { for (;;) { const command = await nextCommand(); if (command === "search") searchFiles(); else if (command === "problems") togglePanel("panel-problems"); else if (command === "terminal") togglePanel("panel-shell"); else if (command === "answer") answer(); else if (command === "endshell") endShell(); else if (command === "replace") searchFiles(true); else if (command === "sessions") toggleSessions(); else if (command.startsWith("space-")) spaceCommand(command.slice(6)); } });
     // The cursor moves without an event: look a few times a second, and redraw only when it did.
     this.repo = new Repo();
     if (props()?.part === "activity" && !checking()) { this.shells = new Shells(); this.changes = new Changes(); cx.timer.every(150, cx => { this.shells.tick(cx); this.changes.tick(cx); }); }
