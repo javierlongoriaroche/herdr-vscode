@@ -47,7 +47,8 @@ Antes de cambiar nada guarda una copia en `~/.config/herdr-app/backups/`. No toc
 | `Ctrl+P` | Abrir un archivo por su nombre |
 | `Ctrl+Mayús+F` | Buscar y reemplazar en todos los archivos |
 | `Ctrl+F` / `Ctrl+H` / `Ctrl+G` | Buscar, reemplazar o ir a una línea en el archivo |
-| `F12` | Ir a la definición (JavaScript y TypeScript) |
+| `F12` o `Ctrl+Clic` | Ir a la definición (JavaScript y TypeScript) |
+| `Alt+←` / `Alt+→` | Atrás y adelante, también con los botones laterales del ratón |
 | `Mayús+F12` | Todos los usos |
 | `Ctrl+K` `Ctrl+I` | Tipo y documentación de lo que hay bajo el cursor |
 | `Ctrl+Espacio` | Sugerencias |

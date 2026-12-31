@@ -109,6 +109,8 @@ export function menus(editor, found) {
       { id: "zoomin", label: "Acercar", hint: "Ctrl++", run: cmd("app.zoom_in") }, { id: "zoomout", label: "Alejar", hint: "Ctrl+-", run: cmd("app.zoom_out") }, { id: "zoomreset", label: "Restablecer el zoom", hint: "Ctrl+0", run: cmd("app.zoom_reset") },
     ] },
     { label: "Ir", items: [
+      edit("goback", "Atrás", "Alt+←", Boolean(space && view?.trail?.can(space, -1))), edit("goforward", "Adelante", "Alt+→", Boolean(space && view?.trail?.can(space, 1))),
+      null,
       { id: "gofile", label: "Ir al archivo...", hint: "Ctrl+P", run: cmd("mod.open", { name: "vscode-quickopen" }) }, edit("line", "Ir a la línea...", "Ctrl+G", code), edit("definition", "Ir a la definición", "F12", code), edit("references", "Ir a las referencias", "Mayús+F12", code), edit("info", "Mostrar el tipo y la documentación", "Ctrl+K Ctrl+I", code),
       null,
       edit("next", "Editor siguiente", "Ctrl+Tab", now.files.length > 1), edit("previous", "Editor anterior", "Ctrl+Mayús+Tab", now.files.length > 1),

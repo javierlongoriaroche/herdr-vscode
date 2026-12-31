@@ -58,6 +58,18 @@
    "words": "go to definition f12"
   },
   {
+   "title": "Atrás",
+   "command": "vscode-editor.goback",
+   "group": "Editor",
+   "words": "go back volver anterior"
+  },
+  {
+   "title": "Adelante",
+   "command": "vscode-editor.goforward",
+   "group": "Editor",
+   "words": "go forward siguiente"
+  },
+  {
    "title": "Ir a las referencias",
    "command": "vscode-editor.references",
    "group": "Editor",
