@@ -9,13 +9,14 @@ import { Finder } from "./find.js";
 import { findDefinition, wordAt } from "./definition.js";
 import { toggleFormats } from "./format.js";
 import { Types } from "./types.js";
+import { Trail } from "./trail.js";
 import { seti } from "./seti.js";
 
 const stop = (_e, cx) => cx.stop_propagation();
 
 /** The editor's keys. They're bound to its own context, so they win over the text field's and Herdr's, and only in here. */
 const KEYS = { "ctrl-f": "find", "ctrl-h": "replace", "ctrl-g": "line", "ctrl-\\": "split", "f3": "findnext", "shift-f3": "findprevious", "ctrl-shift-t": "reopen",
-  "ctrl-tab": "next", "ctrl-shift-tab": "previous", "ctrl-pagedown": "next", "ctrl-pageup": "previous", "f12": "definition", "shift-f12": "references", "ctrl-k ctrl-i": "info", "ctrl-space": "suggest", "f10": "menu",
+  "ctrl-tab": "next", "ctrl-shift-tab": "previous", "ctrl-pagedown": "next", "ctrl-pageup": "previous", "f12": "definition", "shift-f12": "references", "ctrl-k ctrl-i": "info", "ctrl-space": "suggest", "alt-left": "goback", "alt-right": "goforward", "f10": "menu",
   "ctrl-z": "undo", "ctrl-shift-z": "redo", "ctrl-y": "redo", "ctrl-/": "comment", "ctrl-shift-/": "comment", "ctrl-ç": "comment", "alt-up": "lineup", "alt-down": "linedown", "alt-shift-up": "copyup", "alt-shift-down": "copydown",
   "ctrl-shift-k": "deleteline", "ctrl-l": "selectline", "ctrl-shift-s": "saveas" };
 /** The ones that act on the text. In the find bar's fields those keys keep their usual meaning. */
@@ -52,6 +53,8 @@ export default class EditorArea extends View {
     this.waiting = [];
     globalThis[Symbol.for("vscode.editorView")] = this;
     this.types = new Types(cx);
+    this.trail = new Trail();
+    cx.timer.every(150, () => this.trail.note(this.space()));
     cx.timer.every(60, cx => { if (this.waiting.length) cx.notify(); while (this.waiting.length) this.waiting.shift()(cx); });
     cx.timer.every(2000, cx => { for (const doc of this.visible()) if (doc.code || doc.view) doc.sync(cx); });
     cx.spawn(async cx => {
@@ -122,6 +125,7 @@ export default class EditorArea extends View {
   /** Runs an editor command, from a key or the command palette. */
   async command(name, cx) {
     const space = this.space(), doc = this.doc();
+    if (name === "definition" || name === "references") this.trail.note(space, true);
     if (name === "save") await doc?.save?.(cx);
     else if (TEXT.has(name)) doc?.edit?.(name, cx);
     else if (name === "menu") globalThis[Symbol.for("vscode.menubar")]?.(0, true, true);
@@ -135,6 +139,7 @@ export default class EditorArea extends View {
     else if (name === "color") for (const d of [doc, doc?.twin?.()]) d?.recolor?.();
     else if (name === "reopen") await this.reopen();
     else if (name === "definition") await this.define(doc);
+    else if (name === "goback" || name === "goforward") { if (space) this.trail.go(space, name === "goback" ? -1 : 1); }
     else if (name === "references") await this.references(doc);
     else if (name === "info") await this.info(doc);
     else if (name === "suggest") await this.suggest(doc);
@@ -179,6 +184,18 @@ export default class EditorArea extends View {
       .child(Input.new(this.path).h(32).px(9).rounded(5).border_1().border_color(t.accent).bg(t.background).text_size(13).text_color(t.foreground))
       .child(div().flex_1().text_size(12).text_color(this.failed ? t.blocked : t.dim).child(this.failed ?? "Las carpetas que no existan se crean."))
       .child(h_flex().justify_end().gap(8).child(this.button(t, "as-cancel", "Cancelar", false, close)).child(this.button(t, "as-save", "Guardar", true, cx => { cx.spawn(cx => this.saveAs(cx)); })));
+  }
+
+  /** Ctrl+click: goes to the definition of the clicked name, once the click has moved the cursor there. Nothing if it was a drag. */
+  defineClicked(id, cx) {
+    const doc = this.doc(id);
+    if (!doc?.code) return;
+    cx.timer.after(40, cx => {
+      const at = doc.code?.selected_range();
+      if (!at || at.start !== at.end) return;
+      this.trail.note(this.space(), true);
+      cx.spawn(async cx => { await this.define(doc); cx.notify(); });
+    });
   }
 
   /** The name under the cursor, for the TypeScript server: { word, at }, or null. */
@@ -455,7 +472,10 @@ export default class EditorArea extends View {
       .when(Boolean(doc?.code && doc.readonly), el => el.child(bar(doc.on ? "Solo lectura: los archivos de otros ordenadores no se pueden guardar desde aquí." : "Solo lectura: este archivo mezcla finales de línea.")))
       .when(Boolean(id && this.finder?.id === id && doc?.code), el => el.child(this.finder.render(t)))
       .when(Boolean(now.active), el => el.child(doc?.view ? doc.view(t) : doc?.code
-        ? Editor.new(doc.code).font_family(settings().font_family ?? "JetBrains Mono").text_size(settings().font_size).flex_1().min_h(0)
+        ? v_flex().flex_1().min_h(0).min_w(0)
+          .on_mouse_down("left", e => { this.follow = e.modifiers.control && e.click_count === 1 ? id : null; })
+          .on_mouse_up("left", (e, cx) => { const go = this.follow === id && e.modifiers.control; this.follow = null; if (go) this.defineClicked(id, cx); })
+          .child(Editor.new(doc.code).text_color(doc.ink(t)).font_family(settings().font_family ?? "JetBrains Mono").text_size(settings().font_size).flex_1().min_h(0))
         : div().p(20).text_size(13).text_color(t.dim).child(doc?.error ?? "Cargando…")));
   }
 
@@ -467,6 +487,7 @@ export default class EditorArea extends View {
     const area = h_flex().id("editor-area").track_focus(this.handle).key_context(this.finder.typing ? "VscodeEditor" : "VscodeEditor VscodeText");
     for (const name of new Set(Object.values(KEYS))) area.on_action(`vscode-editor::${name}`, (_e, cx) => { cx.spawn(async cx => { await this.command(name, cx); cx.notify(); }); });
     return area.size_full().min_h(0).min_w(0).bg(t.background).text_color(t.foreground)
+      .on_mouse_down("back", (_e, cx) => { if (space) this.trail.go(space, -1); cx.notify(); }).on_mouse_down("forward", (_e, cx) => { if (space) this.trail.go(space, 1); cx.notify(); })
       .on_key_down((e, cx) => {
         const only = e.modifiers.control && !e.modifiers.shift && !e.modifiers.alt, id = space && focusedGroup(space.id), doc = this.doc(), active = id && group(id).active;
         if (only && e.key === "s" && doc?.save) cx.spawn(async cx => { await doc.save(cx); });

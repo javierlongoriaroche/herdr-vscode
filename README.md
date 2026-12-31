@@ -47,7 +47,8 @@ Antes de cambiar nada guarda una copia en `~/.config/herdr-app/backups/`. No toc
 | `Ctrl+P` | Abrir un archivo por su nombre |
 | `Ctrl+Mayús+F` | Buscar y reemplazar en todos los archivos |
 | `Ctrl+F` / `Ctrl+H` / `Ctrl+G` | Buscar, reemplazar o ir a una línea en el archivo |
-| `F12` | Ir a la definición (JavaScript y TypeScript) |
+| `F12` o `Ctrl+Clic` | Ir a la definición (JavaScript y TypeScript) |
+| `Alt+←` / `Alt+→` | Atrás y adelante, también con los botones laterales del ratón |
 | `Mayús+F12` | Todos los usos |
 | `Ctrl+K` `Ctrl+I` | Tipo y documentación de lo que hay bajo el cursor |
 | `Ctrl+Espacio` | Sugerencias |
@@ -96,7 +97,7 @@ En los demás: `git pull && ./install.sh`.
 - El servidor de TypeScript ocupa más cuanto mayor es el proyecto: más de 1 GB en uno de unos 14.000 archivos. Solo escucha en tu ordenador, y como mucho hay dos abiertos. En los spaces de otros ordenadores no funciona, y `F12` busca por nombre.
 - La terminal de abajo sigue abierta aunque ocultes el panel o cierres Herdr. Termina con `exit`, con la papelera del panel o al cerrar su space. No funciona en los spaces de otros ordenadores.
 - El panel de sesiones lee `~/.claude` y `~/.claude-*` en tu ordenador, y no envía nada fuera.
-- Herdr no trae los colores de TypeScript; se usan los del lenguaje más parecido. Los archivos de más de 800 líneas se abren sin color.
+- Herdr no trae los colores de TypeScript; se usan los de Go, el más parecido y rápido. Algunas palabras clave y la mayoría de los tipos salen como variables. Los archivos con comillas dentro de expresiones regulares usan otro lenguaje. Se abren sin color los scripts de más de 2.000 líneas y los demás archivos de más de 800.
 
 ## Licencia
 
