@@ -475,7 +475,7 @@ export default class EditorArea extends View {
         ? v_flex().flex_1().min_h(0).min_w(0)
           .on_mouse_down("left", e => { this.follow = e.modifiers.control && e.click_count === 1 ? id : null; })
           .on_mouse_up("left", (e, cx) => { const go = this.follow === id && e.modifiers.control; this.follow = null; if (go) this.defineClicked(id, cx); })
-          .child(Editor.new(doc.code).font_family(settings().font_family ?? "JetBrains Mono").text_size(settings().font_size).flex_1().min_h(0))
+          .child(Editor.new(doc.code).text_color(doc.ink(t)).font_family(settings().font_family ?? "JetBrains Mono").text_size(settings().font_size).flex_1().min_h(0))
         : div().p(20).text_size(13).text_color(t.dim).child(doc?.error ?? "Cargando…")));
   }
 

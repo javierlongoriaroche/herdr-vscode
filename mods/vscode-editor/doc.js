@@ -66,6 +66,9 @@ export class Doc {
     this.code.set_selected_range({ start: Math.min(at.start, value.length), end: Math.min(at.end, value.length) });
   }
 
+  /** The color of what the grammar leaves without one: in a script, its variables. */
+  ink(t) { return this.script && !this.plain ? t.ansi1 : t.foreground; }
+
   get dirty() { return Boolean(this.code && !this.readonly && this.text() !== this.base); }
 
   text() { const value = this.code.value(); return this.crlf ? value.replace(/\n/g, "\r\n") : value; }
@@ -90,9 +93,10 @@ export class Doc {
     this.base = disk;
     let draft = null;
     try { draft = JSON.parse(localStorage.getItem(`draft:${this.key}`)); } catch {}
-    const { language, most } = languageOf(this.file.split("/").pop(), plain);
+    const { language, most, script = false } = languageOf(this.file.split("/").pop(), plain);
     this.indent = indentOf(plain);
     this.language = language;
+    this.script = script;
     this.plain = plain.split("\n", most + 1).length > most;
     this.code = this.build(plain);
     if (this.code.value() !== plain) { this.error = "Este archivo no se puede editar aquí sin alterar su contenido."; this.code.release(); this.code = null; return; }
@@ -108,13 +112,16 @@ export class Doc {
     this.history = new History(this.code.value());
   }
 
-  /** An editor for a text. Coloring goes over the whole file at every key, so very long ones go without. */
+  /**
+   * An editor for a text. Coloring goes over the whole file at every key, so very long ones go without.
+   * Go calls "variable" the name of a call, and gives the other names no color: those take the one `ink` gives.
+   */
   build(value) {
     const t = theme(), indent = this.indent, code = EditorState.new({
       language: this.plain ? "txt" : this.language, value, readonly: this.readonly, soft_wrap: localStorage.getItem("wrap") === "1", tab_size: indent.size, hard_tabs: indent.tabs,
       font_family: settings().font_family ?? "JetBrains Mono", font_size: settings().font_size,
-      syntax: { keyword: t.ansi5, string: t.ansi2, "string.escape": t.ansi3, comment: t.ansi8, function: t.ansi6, type: "#f06431", number: t.ansi3, boolean: t.ansi3, constant: t.ansi3,
-        variable: ["d", "sh"].includes(this.language) ? t.ansi1 : t.foreground, operator: t.foreground, punctuation: t.foreground, heading: t.ansi6, strong: "#f06431", emphasis: t.ansi5, code: t.ansi2, quote: t.ansi3, list: t.ansi1, link: t.ansi3 },
+      syntax: { keyword: t.ansi5, string: t.ansi2, "string.escape": t.ansi3, comment: t.ansi8, function: this.script ? t.foreground : t.ansi6, type: "#f06431", number: t.ansi3, boolean: t.ansi3, constant: t.ansi3,
+        variable: this.script ? t.ansi6 : ["d", "sh"].includes(this.language) ? t.ansi1 : t.foreground, operator: t.foreground, punctuation: t.foreground, heading: t.ansi6, strong: "#f06431", emphasis: t.ansi5, code: t.ansi2, quote: t.ansi3, list: t.ansi1, link: t.ansi3 },
     });
     code.on("change", (_e, cx) => { if (this.code === code) this.changed(cx); });
     code.on("focus", () => { this.hot = true; });
