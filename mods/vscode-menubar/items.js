@@ -86,7 +86,7 @@ export function menus(editor, found) {
       null,
       { id: "search", label: "Buscar en archivos", hint: "Ctrl+Mayús+F", run: chrome("search") }, { id: "replaceall", label: "Reemplazar en archivos", run: chrome("replace") },
       null,
-      edit("comment", "Alternar comentario de línea", "Ctrl+Mayús+7"), edit("format", "Dar formato al documento", "", write && doc.on === null),
+      edit("comment", "Alternar comentario de línea", "Ctrl+Mayús+7"), edit("format", "Dar formato al documento", "", write && doc.on === null), edit("suggest", "Sugerencias", "Ctrl+Espacio"),
     ] },
     { label: "Selección", items: [
       edit("selectall", "Seleccionar todo", "Ctrl+A", code), edit("selectline", "Seleccionar la línea", "Ctrl+L", code),
@@ -109,7 +109,7 @@ export function menus(editor, found) {
       { id: "zoomin", label: "Acercar", hint: "Ctrl++", run: cmd("app.zoom_in") }, { id: "zoomout", label: "Alejar", hint: "Ctrl+-", run: cmd("app.zoom_out") }, { id: "zoomreset", label: "Restablecer el zoom", hint: "Ctrl+0", run: cmd("app.zoom_reset") },
     ] },
     { label: "Ir", items: [
-      { id: "gofile", label: "Ir al archivo...", hint: "Ctrl+P", run: cmd("mod.open", { name: "vscode-quickopen" }) }, edit("line", "Ir a la línea...", "Ctrl+G", code), edit("definition", "Ir a la definición", "F12", code),
+      { id: "gofile", label: "Ir al archivo...", hint: "Ctrl+P", run: cmd("mod.open", { name: "vscode-quickopen" }) }, edit("line", "Ir a la línea...", "Ctrl+G", code), edit("definition", "Ir a la definición", "F12", code), edit("references", "Ir a las referencias", "Mayús+F12", code), edit("info", "Mostrar el tipo y la documentación", "Ctrl+K Ctrl+I", code),
       null,
       edit("next", "Editor siguiente", "Ctrl+Tab", now.files.length > 1), edit("previous", "Editor anterior", "Ctrl+Mayús+Tab", now.files.length > 1),
       null,

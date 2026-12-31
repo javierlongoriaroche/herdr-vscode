@@ -58,6 +58,24 @@
    "words": "go to definition f12"
   },
   {
+   "title": "Ir a las referencias",
+   "command": "vscode-editor.references",
+   "group": "Editor",
+   "words": "find all references usos"
+  },
+  {
+   "title": "Mostrar el tipo y la documentación",
+   "command": "vscode-editor.info",
+   "group": "Editor",
+   "words": "hover type quick info"
+  },
+  {
+   "title": "Abrir o cerrar el servidor de TypeScript",
+   "command": "vscode-editor.types",
+   "group": "Editor",
+   "words": "tsserver language server memoria"
+  },
+  {
    "title": "Activar o desactivar Prettier al guardar",
    "command": "vscode-editor.prettier",
    "group": "Editor",

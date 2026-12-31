@@ -13,14 +13,16 @@ export default class Definitions extends View {
     this.handle.focus();
   }
 
+  close() { globalThis[Symbol.for("vscode.editorView")]?.back(); }
+
   pick(item) {
-    const { word, overlay } = props(), at = item.text.search(new RegExp(`(?<![\\w$])${word.replace(/[$]/g, "\\$")}(?![\\w$])`));
+    const { word, overlay } = props(), at = item.at ?? item.text.search(new RegExp(`(?<![\\w$])${word.replace(/[$]/g, "\\$")}(?![\\w$])`));
     closeOverlay(overlay);
-    openFile(item.file, true, item.line, at < 0 ? undefined : { at, length: word.length });
+    openFile(item.file, true, item.line, at < 0 ? undefined : { at, length: item.length ?? word.length });
   }
 
   render() {
-    const t = theme(), { word = "", found = [], from = "" } = props() ?? {};
+    const t = theme(), { word = "", found = [], from = "", title } = props() ?? {};
     // Paths are shown from the folder they all share.
     const all = [from, ...found.map(f => f.file)].filter(Boolean).map(f => f.split("/")), same = all[0]?.findIndex((p, i) => all.some(a => a[i] !== p)) ?? 0, skip = same < 0 ? 0 : same;
     const move = by => { this.at = Math.max(0, Math.min(found.length - 1, this.at + by)); this.scroll.scroll_to_item(this.at); };
@@ -44,7 +46,7 @@ export default class Definitions extends View {
         cx.stop_propagation();
         cx.notify();
       })
-      .child(div().px(8).py(2).flex_none().text_color(t.muted).child(`${found.length} definiciones posibles de «${word}»`))
+      .child(div().px(8).py(2).flex_none().text_color(t.muted).child(title ?? `${found.length} definiciones posibles de «${word}»`))
       .child(v_flex().id("definition-list").flex_1().min_h(0).overflow_y_scroll().track_scroll(this.scroll).children(found.map(row)));
   }
 }

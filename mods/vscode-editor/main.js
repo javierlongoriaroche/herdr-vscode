@@ -6,15 +6,16 @@ import { Doc } from "./doc.js";
 import { Diff } from "./diff.js";
 import { keepKeys } from "./keys.js";
 import { Finder } from "./find.js";
-import { findDefinition } from "./definition.js";
+import { findDefinition, wordAt } from "./definition.js";
 import { toggleFormats } from "./format.js";
+import { Types } from "./types.js";
 import { seti } from "./seti.js";
 
 const stop = (_e, cx) => cx.stop_propagation();
 
 /** The editor's keys. They're bound to its own context, so they win over the text field's and Herdr's, and only in here. */
 const KEYS = { "ctrl-f": "find", "ctrl-h": "replace", "ctrl-g": "line", "ctrl-\\": "split", "f3": "findnext", "shift-f3": "findprevious", "ctrl-shift-t": "reopen",
-  "ctrl-tab": "next", "ctrl-shift-tab": "previous", "ctrl-pagedown": "next", "ctrl-pageup": "previous", "f12": "definition", "f10": "menu",
+  "ctrl-tab": "next", "ctrl-shift-tab": "previous", "ctrl-pagedown": "next", "ctrl-pageup": "previous", "f12": "definition", "shift-f12": "references", "ctrl-k ctrl-i": "info", "ctrl-space": "suggest", "f10": "menu",
   "ctrl-z": "undo", "ctrl-shift-z": "redo", "ctrl-y": "redo", "ctrl-/": "comment", "ctrl-shift-/": "comment", "ctrl-ç": "comment", "alt-up": "lineup", "alt-down": "linedown", "alt-shift-up": "copyup", "alt-shift-down": "copydown",
   "ctrl-shift-k": "deleteline", "ctrl-l": "selectline", "ctrl-shift-s": "saveas" };
 /** The ones that act on the text. In the find bar's fields those keys keep their usual meaning. */
@@ -50,6 +51,7 @@ export default class EditorArea extends View {
     docs().clear();
     this.waiting = [];
     globalThis[Symbol.for("vscode.editorView")] = this;
+    this.types = new Types(cx);
     cx.timer.every(60, cx => { if (this.waiting.length) cx.notify(); while (this.waiting.length) this.waiting.shift()(cx); });
     cx.timer.every(2000, cx => { for (const doc of this.visible()) if (doc.code || doc.view) doc.sync(cx); });
     cx.spawn(async cx => {
@@ -60,6 +62,9 @@ export default class EditorArea extends View {
       }
     });
   }
+
+  /** Gives the keyboard back to the current file, once a list opened from it closes. */
+  back() { this.queue(() => this.doc()?.code?.focus()); }
 
   /** Takes an action from a file menu, to run once its popup is gone. */
   queue(work) { this.waiting.push(work); }
@@ -130,6 +135,10 @@ export default class EditorArea extends View {
     else if (name === "color") for (const d of [doc, doc?.twin?.()]) d?.recolor?.();
     else if (name === "reopen") await this.reopen();
     else if (name === "definition") await this.define(doc);
+    else if (name === "references") await this.references(doc);
+    else if (name === "info") await this.info(doc);
+    else if (name === "suggest") await this.suggest(doc);
+    else if (name === "types") await this.types.toggle(doc);
     else if (name === "prettier") toggleFormats();
     else if (name === "next" || name === "previous") this.step(name === "next" ? 1 : -1);
     else if (name === "split") this.split();
@@ -172,11 +181,96 @@ export default class EditorArea extends View {
       .child(h_flex().justify_end().gap(8).child(this.button(t, "as-cancel", "Cancelar", false, close)).child(this.button(t, "as-save", "Guardar", true, cx => { cx.spawn(cx => this.saveAs(cx)); })));
   }
 
+  /** The name under the cursor, for the TypeScript server: { word, at }, or null. */
+  target(doc) {
+    if (!this.types.handles(doc)) return null;
+    const { start, end } = doc.code.selected_range(), at = end > start ? start : end, found = wordAt(doc.code.value(), at);
+    return found && { word: found.word, at };
+  }
+
+  /** Asks the TypeScript server for the definition. False when it can't tell, and then it's looked for by name. */
+  async defineExactly(doc) {
+    const target = this.target(doc);
+    if (!target) return false;
+    let result;
+    try { result = await this.types.ask("definition", doc, { at: target.at }); } catch { return false; }
+    if (result?.own) { await this.references(doc); return true; }
+    if (!result?.found?.length) return false;
+    if (result.found.length === 1) { const { file, line, at, length } = result.found[0]; openFile(file, true, line, { at, length }); }
+    else this.list(target.word, result.found, doc, `${result.found.length} definiciones de «${target.word}»`);
+    return true;
+  }
+
+  list(word, found, doc, title) { openOverlay({ mod: "vscode-definition", kind: "dialog", width: 720, height: Math.min(460, 70 + found.length * 44), props: { word, found: found.slice(0, 300), from: doc.file, title } }); }
+
+  /** Lists every use of the name under the cursor. */
+  async references(doc) {
+    const target = this.target(doc);
+    if (!target) return this.unanswered(doc);
+    try {
+      const result = await this.types.ask("references", doc, { at: target.at });
+      if (!result) return this.unanswered(doc);
+      const found = result.found.sort((a, b) => Number(b.file === doc.file) - Number(a.file === doc.file) || a.file.localeCompare(b.file) || a.line - b.line);
+      if (!found.length) notify({ title: `No hay referencias a «${target.word}»` });
+      else this.list(target.word, found, doc, `${found.length} ${found.length === 1 ? "referencia" : "referencias"} a «${target.word}»${found.length > 300 ? ", se ven las 300 primeras" : ""}`);
+    } catch (error) { notify({ title: "No se han podido buscar las referencias", body: String(error?.message ?? error) }); }
+  }
+
+  /** Shows the type and the notes of the name under the cursor. */
+  async info(doc) {
+    const target = this.target(doc);
+    if (!target) return this.unanswered(doc);
+    try {
+      const result = await this.types.ask("info", doc, { at: target.at });
+      if (!result) return this.unanswered(doc);
+      if (result.text) openOverlay({ mod: "vscode-types", kind: "dialog", width: 680, height: Math.min(420, 70 + 19 * result.text.split("\n").reduce((n, line) => n + 1 + Math.floor(line.length / 85), 0)), props: { info: result.text } });
+      else notify({ title: `No hay información de «${target.word}»` });
+    } catch (error) { notify({ title: "No se ha podido leer el tipo", body: String(error?.message ?? error) }); }
+  }
+
+  /** Offers the names that can go at the cursor. */
+  async suggest(doc) {
+    if (!this.types.handles(doc) || doc.readonly) return this.unanswered(doc);
+    const text = doc.code.value(), at = doc.code.selected_range().end;
+    try {
+      const result = await this.types.ask("complete", doc, { at });
+      if (!result) return this.unanswered(doc);
+      if (doc.code?.value() !== text) return;
+      if (!result.total) notify({ title: "No hay sugerencias aquí" });
+      else { this.suggesting = { doc, text }; openOverlay({ mod: "vscode-types", kind: "dialog", width: 620, height: 400, props: { suggest: result } }); }
+    } catch (error) { notify({ title: "No se han podido pedir sugerencias", body: String(error?.message ?? error) }); }
+  }
+
+  /** Writes a picked suggestion, with the import it needs, as a single change. */
+  insert({ start, end, insert, more }) {
+    const { doc, text } = this.suggesting ?? {};
+    this.suggesting = null;
+    if (!doc?.code || doc.code.value() !== text) return;
+    const edits = [...more, { start, end, text: insert }].sort((a, b) => a.start - b.start), from = edits[0].start, to = Math.max(...edits.map(e => e.end));
+    let out = "", at = from, cursor = 0;
+    for (const e of edits) {
+      out += text.slice(at, e.start) + e.text;
+      at = e.end;
+      if (e.start === start && e.text === insert) cursor = from + out.length;
+    }
+    doc.note(text);
+    doc.apply({ start: from, end: to, text: out + text.slice(at, to), select: { start: cursor, end: cursor } });
+  }
+
+  /** Says why the TypeScript server has nothing to tell about a file. */
+  unanswered(doc) {
+    if (!doc?.code) return;
+    if (this.types.state === "missing") return this.types.explain();
+    if (doc.readonly) return;
+    if (!this.types.handles(doc)) notify({ title: "Aquí no está disponible", body: "Funciona en archivos de TypeScript y JavaScript de este ordenador." });
+  }
+
   /** Goes to where the name under the cursor is defined, or lists the candidates when there are several. */
   async define(doc) {
     if (!doc?.code || this.defining) return;
     this.defining = true;
     try {
+      if (await this.defineExactly(doc)) return;
       const { start, end } = doc.code.selected_range(), result = await findDefinition(exec, { file: doc.file, text: doc.code.value(), at: end > start ? start : end, on: doc.on });
       if (!result) return;
       const { word, found, library } = result;
